@@ -21,7 +21,7 @@
   load('data-minds-v223-attendance-inline-details','appx53.js?v=2870','V1.22.3 focused inline attendance details module could not be loaded');
   load('data-minds-v211-attendance-overtime-notes','appx54.js?v=2850','V1.21.1 overtime work notes module could not be loaded');
   load('data-minds-v228-works-by-person','appx55.js?v=2280','V1.22.8 state-driven grouped work tracking module could not be loaded');
-  load('data-minds-v168-firm-package-completion','appx38.js?v=1680','V1.16.8 firm package completion module could not be loaded');
+  load('data-minds-v168-firm-package-completion','appx38.js?v=3170','V1.16.8 firm package completion module could not be loaded');
   load('data-minds-v177-social-media-tracking','appx39.js?v=2960','V1.17.7 social media tracking module could not be loaded');
   load('data-minds-v214-attendance-staff-only','appx41.js?v=2140','V1.21.4 attendance staff-only stabilization module could not be loaded');
   load('data-minds-v178-activity-by-person','appx42.js?v=1780','V1.17.8 person-grouped activity module could not be loaded');
@@ -34,7 +34,7 @@
   load('data-minds-v186-agenda-firm-names','appx49.js?v=1860','V1.18.6 staff agenda firm names module could not be loaded');
   load('data-minds-v224-sidebar-integrity','appx56.js?v=2241','V1.22.4 sidebar icon and label integrity module could not be loaded');
   load('data-minds-v199-intraday-leave','appx57.js?v=3090','V1.19.9 intraday leave workflow module could not be loaded');
-  load('data-minds-v206-firm-responsibilities','appx59.js?v=2850','V1.20.6 complete firm responsibility and staff role grouping module could not be loaded');
+  load('data-minds-v206-firm-responsibilities','appx59.js?v=3170','V1.20.6 complete firm responsibility and staff role grouping module could not be loaded');
   load('data-minds-v207-admin-social-nav','appx60.js?v=2070','V1.20.7 admin-only social media navigation module could not be loaded');
   load('data-minds-v208-package-quota-guard','appx61.js?v=2080','V1.20.8 package quota warning module could not be loaded');
   load('data-minds-v209-dashboard-targets','appx62.js?v=2090','V1.20.9 dashboard monthly target KPI module could not be loaded');
