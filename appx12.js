@@ -20,12 +20,26 @@
     return 'progress';
   }
 
+  function firmForCard(card,i){
+    const firms=typeof state!=='undefined'?(state.firms||[]):[];
+    const id=String(card?.dataset?.firmId||'');
+    if(id){
+      const byId=firms.find(f=>String(f.id)===id);
+      if(byId)return byId;
+    }
+    const name=String(card?.querySelector('.firm-card-head h3')?.textContent||'').trim();
+    if(name){
+      const byName=firms.find(f=>String(f.name||'').trim()===name);
+      if(byName)return byName;
+    }
+    return activeFirms()[i]||null;
+  }
+
   function apply(){
     const cards=[...document.querySelectorAll('#firmCards .firm-card')];
-    const firms=activeFirms();
     cards.forEach((card,i)=>{
       if(card.classList.contains('passive-card')) return;
-      const f=firms[i];
+      const f=firmForCard(card,i);
       if(!f) return;
       const status=statusForMetrics(firmMetrics(f.id));
 
