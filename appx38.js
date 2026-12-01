@@ -5,6 +5,22 @@
     setTimeout(bootFirmPackageCompletionV168,120);return;
   }
   window.__mindsFirmPackageCompletionV168=true;
+  function installCompletionStyles(){
+    if(document.getElementById('firmCompletionColorsStyleV168'))return;
+    document.getElementById('firmCompletionColorsStyleV117')?.remove();
+    const st=document.createElement('style');
+    st.id='firmCompletionColorsStyleV168';
+    st.textContent=`
+      #firmCards .firm-card{position:relative;transition:border-color .22s ease,box-shadow .22s ease,background .22s ease}
+      #firmCards .firm-card.firm-done-v115{border-color:#178b34!important;background:linear-gradient(145deg,#0f1b13,#10161a)!important;box-shadow:inset 0 0 38px rgba(31,180,68,.085),0 0 0 1px rgba(70,225,102,.055)!important}
+      #firmCards .firm-card.firm-waiting-v115{border-color:#9b8210!important;background:linear-gradient(145deg,#19180d,#11161a)!important;box-shadow:inset 0 0 34px rgba(223,190,28,.065)!important}
+      #firmCards .firm-card.firm-progress-v115{border-color:#38444d!important;background:linear-gradient(145deg,#11171c,#0f1418)!important;box-shadow:none!important}
+      #firmCards .firm-card.firm-done-v115 .firm-order{color:#68e17b!important}
+      #firmCards .firm-card.firm-waiting-v115 .firm-order{color:#f0d52a!important}
+    `;
+    document.head.appendChild(st);
+  }
+
 
   function statusFor(m){
     const pq=Number(m?.pq||0),vq=Number(m?.vq||0);
@@ -46,6 +62,8 @@
       }
     });
   }
+
+  installCompletionStyles();
 
   const previous=window.renderFirms;
   if(typeof previous==='function'){
