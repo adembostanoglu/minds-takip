@@ -41,7 +41,7 @@
   load('data-minds-v225-saturday-duty','appx63.js?v=3120','V1.22.5 Saturday duty assignment compatibility module could not be loaded');
   load('data-minds-v215-extra-assignment-tracking','appx64.js?v=2152','V1.21.5 extra work assignment tracking module could not be loaded');
   load('data-minds-v232-extra-chronological-order','appx74.js?v=2320','V1.23.2 chronological extra-work ordering module could not be loaded');
-  load('data-minds-v216-operations-hub','appx65.js?v=2910','V1.21.6 operations hub module could not be loaded');
+  load('data-minds-v216-operations-hub','appx65.js?v=3180','V1.21.6 operations hub module could not be loaded');
   load('data-minds-v217-content-rhythm','appx66.js?v=2170','V1.21.7 content rhythm module could not be loaded');
   load('data-minds-v219-september-readiness','appx67.js?v=2190','V1.21.9 September readiness and package pace module could not be loaded');
   load('data-minds-v220-mobile-shell','appx68.js?v=2201','V1.22.0 dedicated mobile shell module could not be loaded');
@@ -53,7 +53,7 @@
   load('data-minds-v233-social-tracking-firm-continuity','appx75.js?v=2960','V1.23.3 social tracking firm continuity module could not be loaded');
   load('data-minds-v234-attendance-approval-visibility','appx76.js?v=2340','V1.23.4 attendance approval visibility module could not be loaded');
   load('data-minds-v235-attendance-approval-controls','appx77.js?v=3120','V1.23.5 attendance approval controls module could not be loaded');
-  load('data-minds-v236-attendance-payroll-refresh','appx78.js?v=3160','V1.23.6 attendance payroll refresh module could not be loaded');
+  load('data-minds-v236-attendance-payroll-refresh','appx78.js?v=3180','V1.23.6 attendance payroll refresh module could not be loaded');
   load('data-minds-v237-mobile-agenda-modal','appx79.js?v=2920','V1.23.7 mobile agenda/modal usability module could not be loaded');
   load('data-minds-v238-admin-work-correction','appx80.js?v=2380','V1.23.8 admin work correction module could not be loaded');
   load('data-minds-v239-staff-work-correction','appx81.js?v=2390','V1.23.9 safe staff work correction module could not be loaded');
