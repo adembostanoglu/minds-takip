@@ -30,7 +30,7 @@
       #annualLeave .annual-grid-v255{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:12px}
       #annualLeave .annual-mini-v255{border:1px solid #273137;border-radius:9px;background:#0f1518;padding:9px}
       #annualLeave .annual-mini-v255 small{display:block;color:#829097;font-size:8px;margin-bottom:4px}
-      #annualLeave .annual-mini-v255 b{font-size:17px}.annual-mini-v255.used b{color:#e5bf66}.annual-mini-v255.left b{color:#8bd47c}.annual-mini-v255.negative b{color:#ef8585}
+      #annualLeave .annual-mini-v255 b{font-size:17px}.annual-mini-v255.used b{color:#e5bf66}.annual-mini-v255.left b{color:#8bd47c}.annual-mini-v255.negative b{color:#ef8585}.annual-balance-missing-v255{margin-top:10px;border:1px solid #6b3b38;background:#241617;color:#ef9b94;border-radius:9px;padding:8px 9px;font-size:9px;font-weight:800}
       #annualLeave .annual-card-actions-v255{display:flex;gap:6px;margin-top:11px;flex-wrap:wrap}
       #annualLeave .annual-card-actions-v255 button{font-size:9px;padding:7px 9px}
       #annualLeave .annual-entry-note-v255{max-width:330px;white-space:normal;color:#89969c;font-size:9px}
@@ -97,17 +97,18 @@
     const cards=document.getElementById('annualLeaveCardsV255'),rows=document.getElementById('annualLeaveRowsV255');if(!cards||!rows)return;
     const people=staff();
     cards.innerHTML=people.map(p=>{
-      const b=balanceFor(p.id),ent=Number(b?.entitlement_days||0),carry=Number(b?.carryover_days||0),used=usedFor(p.id),left=ent+carry-used;
+      const b=balanceFor(p.id),hasBalance=!!b,ent=Number(b?.entitlement_days||0),carry=Number(b?.carryover_days||0),used=usedFor(p.id),left=ent+carry-used;
       return `<article class="annual-card-v255">
-        <div class="annual-card-top-v255"><div><h3>${esc(p.full_name)}</h3><div class="annual-role-v255">${esc(p.job_title||'Personel')}</div></div><span class="badge yellow">${year}</span></div>
+        <div class="annual-card-top-v255"><div><h3>${esc(p.full_name)}</h3><div class="annual-role-v255">${esc(p.job_title||'Personel')}</div></div><span class="badge ${hasBalance?'yellow':'orange'}">${hasBalance?year:'Hak Tanımsız'}</span></div>
         <div class="annual-grid-v255">
-          <div class="annual-mini-v255"><small>Toplam Hak</small><b>${fmt(ent+carry)}</b></div>
+          <div class="annual-mini-v255"><small>Toplam Hak</small><b>${hasBalance?fmt(ent+carry):'—'}</b></div>
           <div class="annual-mini-v255 used"><small>Kullanılan</small><b>${fmt(used)}</b></div>
-          <div class="annual-mini-v255 left ${left<0?'negative':''}"><small>Kalan</small><b>${fmt(left)}</b></div>
+          <div class="annual-mini-v255 left ${hasBalance&&left<0?'negative':''}"><small>Kalan</small><b>${hasBalance?fmt(left):'—'}</b></div>
         </div>
+        ${hasBalance?'':'<div class="annual-balance-missing-v255">Önce yıllık hak ve varsa devir gününü tanımla. Sistem 0 gün varsaymayacak.</div>'}
         <div class="annual-card-actions-v255">
-          <button class="small-primary" data-annual-balance-v255="${p.id}">Hak Düzenle</button>
-          <button class="ghost" data-annual-add-person-v255="${p.id}">İzin Gir</button>
+          <button class="small-primary" data-annual-balance-v255="${p.id}">${hasBalance?'Hak Düzenle':'Hak Tanımla'}</button>
+          <button class="ghost" data-annual-add-person-v255="${p.id}" ${hasBalance?'':'disabled'}>İzin Gir</button>
         </div>
       </article>`;
     }).join('')||'<div class="annual-empty-v255">Aktif personel yok.</div>';
@@ -167,6 +168,7 @@
     </div>`,async fd=>{
       const personId=String(fd.get('person')||''),start=String(fd.get('start')||''),end=String(fd.get('end')||''),days=Number(fd.get('days'));
       if(!personId)throw new Error('Personel seçmelisin.');
+      if(!balanceFor(personId))throw new Error('Önce bu personelin yıllık izin hakkını tanımlamalısın.');
       if(!start||!end||end<start)throw new Error('Tarih aralığını kontrol et.');
       if(!start.startsWith(String(year))||!end.startsWith(String(year)))throw new Error('İzin tarihleri seçili yıl içinde olmalı.');
       if(!Number.isFinite(days)||days<=0)throw new Error('Kullanılan izin günü 0’dan büyük olmalı.');
