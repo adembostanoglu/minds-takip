@@ -26,7 +26,8 @@
     const fd=new FormData(form);
     const fm=w?(state?.months||[]).find(m=>m.id===w.firm_month_id):null;
     const fid=w?fm?.firm_id:fd.get('firm');
-    const month=fid&&typeof currentFirmMonth==='function'?currentFirmMonth(fid):null;
+    const monthKey=w?(fm?.month||selectedMonth):String(fd.get('package_month')||selectedMonth);
+    const month=fid?(state?.months||[]).find(m=>String(m.firm_id)===String(fid)&&String(m.month)===String(monthKey)):null;
     const type=String(fd.get('type')||w?.type||'post');
     const quantity=Number(fd.get('quantity'));
     const status=String(fd.get('status')||w?.status||'bekliyor');
@@ -75,7 +76,7 @@
     }
 
     ['input','change'].forEach(evt=>form.addEventListener(evt,e=>{
-      if(e.target?.matches?.('[name="firm"],[name="type"],[name="quantity"],[name="status"]'))paint();
+      if(e.target?.matches?.('[name="package_month"],[name="firm"],[name="type"],[name="quantity"],[name="status"]'))paint();
     }));
 
     const originalSubmit=form.onsubmit;
