@@ -36,7 +36,7 @@
   load('data-minds-v199-intraday-leave','appx57.js?v=3090','V1.19.9 intraday leave workflow module could not be loaded');
   load('data-minds-v206-firm-responsibilities','appx59.js?v=3170','V1.20.6 complete firm responsibility and staff role grouping module could not be loaded');
   load('data-minds-v207-admin-social-nav','appx60.js?v=2070','V1.20.7 admin-only social media navigation module could not be loaded');
-  load('data-minds-v208-package-quota-guard','appx61.js?v=2080','V1.20.8 package quota warning module could not be loaded');
+  load('data-minds-v208-package-quota-guard','appx61.js?v=3200','V1.20.8 package quota warning module could not be loaded');
   load('data-minds-v209-dashboard-targets','appx62.js?v=2090','V1.20.9 dashboard monthly target KPI module could not be loaded');
   load('data-minds-v225-saturday-duty','appx63.js?v=3120','V1.22.5 Saturday duty assignment compatibility module could not be loaded');
   load('data-minds-v215-extra-assignment-tracking','appx64.js?v=2152','V1.21.5 extra work assignment tracking module could not be loaded');
