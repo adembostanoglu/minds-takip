@@ -37,6 +37,17 @@
     var fm=(state.months||[]).find(function(m){return String(m.id)===String(w.firm_month_id);});
     return fm?(state.firms||[]).find(function(f){return String(f.id)===String(fm.firm_id);}):null;
   }
+  function packageSourceMonth(w){
+    var fm=(state.months||[]).find(function(m){return String(m.id)===String(w.firm_month_id);});
+    return fm&&fm.month?String(fm.month):String(selectedMonth||'');
+  }
+  function monthText(v){
+    try{
+      if(typeof prettyMonth==='function')return prettyMonth(v);
+      var d=new Date(String(v).slice(0,7)+'-01T12:00:00');
+      return new Intl.DateTimeFormat('tr-TR',{month:'long',year:'numeric'}).format(d);
+    }catch(_e){return String(v||'');}
+  }
   function extraClient(x){
     if(x.kind==='ajans')return 'Ajans İçi';
     if(x.firm_id){
@@ -52,9 +63,12 @@
     });
   }
   function monthPackage(){
-    var ids=new Set((state.months||[]).filter(function(m){return m.month===selectedMonth;}).map(function(m){return String(m.id);}));
     return (state.works||[]).filter(function(w){
-      if(!ids.has(String(w.firm_month_id)))return false;
+      var source=packageSourceMonth(w);
+      var currentSource=String(source)===String(selectedMonth);
+      var createdDate=dateInIstanbul(w.created_at);
+      var backdatedThisMonth=String(source)<String(selectedMonth)&&sameSelectedMonth(createdDate);
+      if(!currentSource&&!backdatedThisMonth)return false;
       return admin() || (typeof staffOwnWork==='function'&&staffOwnWork(w));
     });
   }
@@ -68,11 +82,13 @@
     var out=[];
     monthPackage().forEach(function(w){
       var f=packageFirm(w);
+      var sourceMonth=packageSourceMonth(w);
       var item={
         kind:'package',id:w.id,person_id:w.assigned_to,work_date:w.work_date,created_at:w.created_at,
         client:(f&&f.name)||'—',title:w.title||'İş',quantity:qty(w.quantity),
         type:w.type==='video'?'Video':'Post',status:w.status,status_text:packageStatus(w.status),
-        notes:w.notes||'',raw:w,ownFirm:packageOwnFirm(w)
+        notes:w.notes||'',raw:w,ownFirm:packageOwnFirm(w),
+        source_month:sourceMonth,carryover:String(sourceMonth)!==String(selectedMonth)
       };
       item.display_date=displayDate(item);
       item.age_text=activeAgeText(item);
@@ -113,6 +129,10 @@
   }
   function displayDate(item){
     var today=todayIstanbul();
+    if(item.kind==='package'&&item.carryover){
+      var entered=dateInIstanbul(item.created_at);
+      if(entered&&sameSelectedMonth(entered))return entered;
+    }
     if(isActive(item)&&sameSelectedMonth(today)&&String(item.work_date||'')<=today)return today;
     if(isDone(item)){
       var stamp=item.kind==='package'
@@ -139,7 +159,7 @@
       if(filterState==='active'&&!isActive(item))return false;
       if(filterState==='done'&&!isDone(item))return false;
       if(search){
-        var hay=(item.client+' '+item.title+' '+personNameSafe(item.person_id)+' '+item.type+' '+item.notes).toLocaleLowerCase('tr-TR');
+        var hay=(item.client+' '+item.title+' '+personNameSafe(item.person_id)+' '+item.type+' '+item.notes+' '+(item.source_month||'')+' '+(item.carryover?monthText(item.source_month):'')).toLocaleLowerCase('tr-TR');
         if(hay.indexOf(search.toLocaleLowerCase('tr-TR'))<0)return false;
       }
       return true;
@@ -166,7 +186,7 @@
       '.uw-toolbar-v301{display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid #293238}'+
       '.uw-toolbar-v301 select,.uw-toolbar-v301 input{background:#11181c;border:1px solid #344047;color:#eef1f2;border-radius:8px;padding:8px 9px;font-size:9px}'+
       '.uw-toolbar-v301 input{min-width:210px;flex:1}'+
-      '.uw-kpis-v301{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:10px 12px}'+
+      '.uw-kpis-v301{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;padding:10px 12px}'+
       '.uw-kpi-v301{border:1px solid #29343a;border-radius:9px;background:#11181c;padding:8px 10px}.uw-kpi-v301 small{display:block;font-size:7.5px;color:#7f8d93;text-transform:uppercase}.uw-kpi-v301 b{display:block;margin-top:3px;font-size:15px}.uw-kpi-v301.extra b{color:#E4E251}'+
       '#unifiedWorkGridV301{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:start}'+
       '#unifiedWorkGridV301.uw-staff-single-v302{grid-template-columns:minmax(0,1fr)!important}#unifiedWorkGridV301.uw-staff-single-v302 .uw-person-v301{width:100%;max-width:none}#unifiedWorkGridV301.uw-staff-single-v302 .uw-person-body-v301{max-height:none}'+
@@ -174,7 +194,7 @@
       '.uw-person-head-v301 b{font-size:13px}.uw-person-head-v301 span{font-size:9px;color:#9aa5aa;border:1px solid #354047;border-radius:999px;padding:4px 7px}'+
       '.uw-person-body-v301{max-height:670px;overflow:auto;padding:0 8px 10px}.uw-date-v301{position:sticky;top:0;z-index:2;padding:10px 1px 6px;background:#10161a;color:#e5df4a;font-size:10.5px;font-weight:850;border-bottom:1px solid #232c31;margin-bottom:6px}'+
       '.uw-job-v301{border:1px solid #283238;border-radius:9px;background:#12191d;padding:9px;margin-bottom:6px}.uw-job-top-v301{display:flex;align-items:flex-start;justify-content:space-between;gap:7px}.uw-client-v301{font-size:11.5px;font-weight:850;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
-      '.uw-kind-v301{font-size:7.5px;font-weight:950;border-radius:999px;padding:4px 6px;white-space:nowrap}.uw-kind-v301.package{background:#14283a;border:1px solid #315a78;color:#83c0ea}.uw-kind-v301.extra{background:#29280e;border:1px solid #66631e;color:#E4E251}'+
+      '.uw-kind-v301{font-size:7.5px;font-weight:950;border-radius:999px;padding:4px 6px;white-space:nowrap}.uw-kind-v301.package{background:#14283a;border:1px solid #315a78;color:#83c0ea}.uw-kind-v301.extra{background:#29280e;border:1px solid #66631e;color:#E4E251}.uw-carryover-v301{display:inline-flex;border:1px solid #7a6620;border-radius:999px;padding:3px 6px;background:#28230d;color:#f0d45d;font-weight:850}.uw-source-date-v301{color:#c5b76a}'+
       '.uw-title-v301{font-size:11px;font-weight:760;color:#e5eaec;margin-top:6px;line-height:1.35}.uw-meta-v301{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:7px;font-size:8px;color:#89969c}.uw-status-v301{border:1px solid #3b464c;border-radius:999px;padding:3px 6px;color:#cfd7da}.uw-support-v301{border:1px solid #665f1f;border-radius:999px;padding:3px 6px;color:#E4E251;background:#24230d}'+
       '.uw-note-v301{margin-top:6px;font-size:8px;color:#9aa5aa;line-height:1.4}.uw-actions-v301{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;margin-top:8px;padding-top:7px;border-top:1px solid #232c31}.uw-actions-v301 button{font-size:8px!important;padding:5px 7px!important;min-height:27px!important}'+
       '.uw-empty-v301{padding:28px 12px;text-align:center;color:#78858b;font-size:10px}'+
@@ -251,13 +271,14 @@
     return '<div class="uw-job-v301">'+
       '<div class="uw-job-top-v301"><div class="uw-client-v301" title="'+esc(item.client)+'">'+esc(item.client)+'</div><span class="uw-kind-v301 '+item.kind+'">'+(item.kind==='package'?'PAKET':'EKSTRA')+'</span></div>'+
       '<div class="uw-title-v301">'+esc(item.title)+(item.quantity>1?' <small>· '+item.quantity+' adet</small>':'')+'</div>'+
-      '<div class="uw-meta-v301"><span>'+esc(item.type)+'</span><span>•</span><span class="uw-status-v301">'+esc(item.status_text)+'</span>'+(item.age_text?'<span>•</span><span>'+esc(item.age_text)+'</span>':'')+(support?'<span class="uw-support-v301">Diğer Firma</span>':'')+'</div>'+
+      '<div class="uw-meta-v301"><span>'+esc(item.type)+'</span><span>•</span><span class="uw-status-v301">'+esc(item.status_text)+'</span>'+(item.carryover?'<span class="uw-carryover-v301">'+esc(monthText(item.source_month))+' devreden</span><span class="uw-source-date-v301">Kaynak: '+esc(fmtDate(item.work_date))+'</span>':'')+(item.age_text?'<span>•</span><span>'+esc(item.age_text)+'</span>':'')+(support?'<span class="uw-support-v301">Diğer Firma</span>':'')+'</div>'+
       (item.notes?'<div class="uw-note-v301">'+esc(item.notes)+'</div>':'')+
       '<div class="uw-actions-v301">'+actionHtml(item)+'</div></div>';
   }
 
   function renderToolbar(toolbar,items){
-    var packageCount=items.filter(function(x){return x.kind==='package';}).reduce(function(n,x){return n+x.quantity;},0);
+    var packageCount=items.filter(function(x){return x.kind==='package'&&!x.carryover;}).reduce(function(n,x){return n+x.quantity;},0);
+    var carryoverCount=items.filter(function(x){return x.kind==='package'&&x.carryover;}).reduce(function(n,x){return n+x.quantity;},0);
     var extraCount=items.filter(function(x){return x.kind==='extra';}).reduce(function(n,x){return n+x.quantity;},0);
     var activeCount=items.filter(isActive).length;
     var doneCount=items.filter(isDone).length;
@@ -271,7 +292,7 @@
       '<select id="uwKindV301"><option value="all">Paket + Ekstra</option><option value="package" '+(filterKind==='package'?'selected':'')+'>Sadece Paket</option><option value="extra" '+(filterKind==='extra'?'selected':'')+'>Sadece Ekstra</option></select>'+
       '<select id="uwStateV301"><option value="all">Tüm Durumlar</option><option value="active" '+(filterState==='active'?'selected':'')+'>Devam Eden</option><option value="done" '+(filterState==='done'?'selected':'')+'>Tamamlanan</option></select>'+
       '<input id="uwSearchV301" placeholder="Firma, iş veya personel ara…" value="'+esc(search)+'"></div>'+
-      '<div class="uw-kpis-v301"><div class="uw-kpi-v301"><small>Paket İçerik</small><b>'+packageCount+'</b></div><div class="uw-kpi-v301 extra"><small>Ekstra İş</small><b>'+extraCount+'</b></div><div class="uw-kpi-v301"><small>Devam Eden</small><b>'+activeCount+'</b></div><div class="uw-kpi-v301"><small>Tamamlanan</small><b>'+doneCount+'</b></div></div>';
+      '<div class="uw-kpis-v301"><div class="uw-kpi-v301"><small>Bu Ay Paket</small><b>'+packageCount+'</b></div><div class="uw-kpi-v301 extra"><small>Geçmiş Ay İşi</small><b>'+carryoverCount+'</b></div><div class="uw-kpi-v301 extra"><small>Ekstra İş</small><b>'+extraCount+'</b></div><div class="uw-kpi-v301"><small>Devam Eden</small><b>'+activeCount+'</b></div><div class="uw-kpi-v301"><small>Tamamlanan</small><b>'+doneCount+'</b></div></div>';
   }
 
   function render(force){
@@ -280,7 +301,7 @@
     var hosts=ensureHosts();if(!hosts)return;
     var all=normalized();
     var sig=selectedMonth+'|'+filterPerson+'|'+filterKind+'|'+filterState+'|'+search+'|'+all.map(function(x){
-      return [x.kind,x.id,x.person_id,x.work_date,x.display_date,x.title,x.quantity,x.status,x.notes].join(':');
+      return [x.kind,x.id,x.person_id,x.work_date,x.display_date,x.title,x.quantity,x.status,x.notes,x.source_month||'',x.carryover?'1':'0'].join(':');
     }).join('|');
     if(!force&&sig===lastSignature)return;
     lastSignature=sig;
