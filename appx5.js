@@ -97,18 +97,90 @@ function renderReports(){
 
 function openWorkModal(w=null){
   const fm=w?state.months.find(m=>m.id===w.firm_month_id):null;
-  let available=activeFirms().filter(f=>!!currentFirmMonth(f.id));
-  if(w&&fm){ const oldFirm=firm(fm.firm_id); if(oldFirm&&!available.some(f=>f.id===oldFirm.id)) available=[oldFirm,...available]; }
-  if(!available.length) return toast('Önce firma ve aylık paket oluşturulmalı.',true);
-  openModal(w?'İşi Güncelle':'Yeni Paket İşi',`<div class="form-grid"><div class="field full"><label>Firma</label><select name="firm" required ${w?'disabled':''}>${available.map(f=>`<option value="${f.id}" ${(fm?.firm_id===f.id)?'selected':''}>${escapeHtml(f.name)}</option>`).join('')}</select></div><div class="field full"><label>İş Başlığı</label><input name="title" required value="${escapeHtml(w?.title||'')}"></div><div class="field"><label>Tür</label><select name="type"><option value="post" ${w?.type==='post'?'selected':''}>Post</option><option value="video" ${w?.type==='video'?'selected':''}>Video</option></select></div><div class="field"><label>Adet</label><input name="quantity" type="number" min="1" step="1" required value="${workQty(w)}"><div class="field-help">Bu kayıt kaç içerik temsil ediyor?</div></div>${isAdmin()?`<div class="field"><label>Sorumlu</label><select name="person"><option value="">Seçilmedi</option>${peopleOptions(w?.assigned_to||profile.id)}</select></div>`:`<div class="field"><label>Sorumlu</label><input value="${escapeHtml(profile.full_name)}" disabled><input type="hidden" name="person" value="${profile.id}"></div>`}<div class="field"><label>Hazırlık</label><select name="status">${['bekliyor','devam_ediyor','hazir','revizede','onaylandi'].map(x=>`<option value="${x}" ${w?.status===x?'selected':''}>${workStatusLabel(x)}</option>`).join('')}</select></div><div class="field"><label>Paylaşım</label><select name="share">${['paylasilmadi','planlandi','paylasildi'].map(x=>`<option value="${x}" ${w?.share_status===x?'selected':''}>${shareLabel(x)}</option>`).join('')}</select></div><div class="field"><label>Tarih</label><input type="date" name="date" value="${w?.work_date||defaultDateForSelectedMonth()}"></div><div class="field full"><label>Not</label><textarea name="notes">${escapeHtml(w?.notes||'')}</textarea></div><div class="form-actions field full"><button type="button" class="ghost" onclick="closeModal()">Vazgeç</button><button class="primary">Kaydet</button></div></div>`,async fd=>{
-    const fid=w?fm.firm_id:fd.get('firm'), month=currentFirmMonth(fid);
-    if(!month) throw new Error('Bu firma için seçili ay paketi yok.');
-    assertSelectedMonthDate(fd.get('date'),'İş tarihi');
+  const sourceMonth=w?(fm?.month||selectedMonth):selectedMonth;
+  const scopedFirms=activeFirms().slice();
+  if(w&&fm){
+    const oldFirm=firm(fm.firm_id);
+    if(oldFirm&&!scopedFirms.some(f=>f.id===oldFirm.id))scopedFirms.unshift(oldFirm);
+  }
+
+  const monthLabel=key=>{
+    try{return typeof prettyMonth==='function'?prettyMonth(key):key;}catch(_e){return key;}
+  };
+  const monthKeys=[...new Set((state.months||[])
+    .filter(m=>String(m.month)<=String(selectedMonth)&&scopedFirms.some(f=>f.id===m.firm_id))
+    .map(m=>m.month))].sort().reverse();
+  if(w&&!monthKeys.includes(sourceMonth))monthKeys.unshift(sourceMonth);
+  if(!monthKeys.length)return toast('Bu firmalar için kullanılabilir aylık paket kaydı yok.',true);
+
+  const firmsForMonth=key=>scopedFirms.filter(f=>(state.months||[]).some(m=>m.firm_id===f.id&&m.month===key));
+  let available=firmsForMonth(sourceMonth);
+  if(w&&fm){
+    const oldFirm=firm(fm.firm_id);
+    if(oldFirm&&!available.some(f=>f.id===oldFirm.id))available.unshift(oldFirm);
+  }
+  if(!available.length){
+    const firstWithFirms=monthKeys.find(k=>firmsForMonth(k).length);
+    if(firstWithFirms)available=firmsForMonth(firstWithFirms);
+  }
+  if(!available.length)return toast('Bu ay için paket kaydı olan firma bulunamadı.',true);
+
+  const lastDay=key=>{
+    const p=String(key||'').slice(0,7).split('-'),y=Number(p[0]),m=Number(p[1]);
+    if(!y||!m)return String(key||'').slice(0,7)+'-28';
+    const d=new Date(Date.UTC(y,m,0));
+    return y+'-'+String(m).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0');
+  };
+  const defaultDateForMonth=key=>key===selectedMonth?defaultDateForSelectedMonth():lastDay(key);
+  const currentFirmId=fm?.firm_id||available[0]?.id||'';
+
+  openModal(w?'İşi Güncelle':'Yeni Paket İşi',`<div class="form-grid">
+    ${w
+      ?`<div class="field full"><label>Paket Ayı</label><input value="${escapeHtml(monthLabel(sourceMonth))}" disabled><input type="hidden" name="package_month" value="${escapeHtml(sourceMonth)}"></div>`
+      :`<div class="field full"><label>Paket Ayı</label><select name="package_month" required>${monthKeys.map(k=>`<option value="${k}" ${k===sourceMonth?'selected':''}>${escapeHtml(monthLabel(k))}${k===selectedMonth?' · Bu Ay':' · Geçmiş Ay'}</option>`).join('')}</select><div class="field-help">Geçmiş ay seçersen kayıt o ayın paketine yazılır; bu ayın kotasını etkilemez ve bu ay İş Takibi'nde “Geçmiş Aydan” etiketiyle görünür.</div></div>`}
+    <div class="field full"><label>Firma</label><select name="firm" required ${w?'disabled':''}>${available.map(f=>`<option value="${f.id}" ${f.id===currentFirmId?'selected':''}>${escapeHtml(f.name)}</option>`).join('')}</select></div>
+    <div class="field full"><label>İş Başlığı</label><input name="title" required value="${escapeHtml(w?.title||'')}"></div>
+    <div class="field"><label>Tür</label><select name="type"><option value="post" ${w?.type==='post'?'selected':''}>Post</option><option value="video" ${w?.type==='video'?'selected':''}>Video</option></select></div>
+    <div class="field"><label>Adet</label><input name="quantity" type="number" min="1" step="1" required value="${workQty(w)}"><div class="field-help">Bu kayıt kaç içerik temsil ediyor?</div></div>
+    ${isAdmin()?`<div class="field"><label>Sorumlu</label><select name="person"><option value="">Seçilmedi</option>${peopleOptions(w?.assigned_to||profile.id)}</select></div>`:`<div class="field"><label>Sorumlu</label><input value="${escapeHtml(profile.full_name)}" disabled><input type="hidden" name="person" value="${profile.id}"></div>`}
+    <div class="field"><label>Hazırlık</label><select name="status">${['bekliyor','devam_ediyor','hazir','revizede','onaylandi'].map(x=>`<option value="${x}" ${w?.status===x?'selected':''}>${workStatusLabel(x)}</option>`).join('')}</select></div>
+    <div class="field"><label>Paylaşım</label><select name="share">${['paylasilmadi','planlandi','paylasildi'].map(x=>`<option value="${x}" ${w?.share_status===x?'selected':''}>${shareLabel(x)}</option>`).join('')}</select></div>
+    <div class="field"><label>İşin Kaynak Tarihi</label><input type="date" name="date" required value="${w?.work_date||defaultDateForMonth(sourceMonth)}"></div>
+    <div class="field full"><label>Not</label><textarea name="notes">${escapeHtml(w?.notes||'')}</textarea></div>
+    <div class="form-actions field full"><button type="button" class="ghost" onclick="closeModal()">Vazgeç</button><button class="primary">Kaydet</button></div>
+  </div>`,async fd=>{
+    const packageMonth=w?sourceMonth:String(fd.get('package_month')||selectedMonth);
+    const fid=w?fm.firm_id:String(fd.get('firm')||'');
+    const month=(state.months||[]).find(m=>m.firm_id===fid&&m.month===packageMonth);
+    if(!month)throw new Error('Seçilen firma için bu ay paket kaydı yok.');
+    const date=String(fd.get('date')||'');
+    if(!date||date.slice(0,7)!==String(packageMonth).slice(0,7))throw new Error('İş tarihi seçtiğin paket ayı içinde olmalı.');
     const quantity=Number(fd.get('quantity'));
-    if(!Number.isInteger(quantity)||quantity<1) throw new Error('İş adedi en az 1 olmalı.');
+    if(!Number.isInteger(quantity)||quantity<1)throw new Error('İş adedi en az 1 olmalı.');
     const share=fd.get('share');
-    const payload={title:String(fd.get('title')||'').trim(),type:fd.get('type'),quantity,status:fd.get('status'),share_status:share,assigned_to:fd.get('person')||null,work_date:fd.get('date'),shared_date:share==='paylasildi'?(w?.shared_date||fd.get('date')):null,notes:String(fd.get('notes')||'').trim()||null};
-    if(w){ const {error}=await sb.from('works').update(payload).eq('id',w.id); if(error) throw error; }
-    else { payload.firm_month_id=month.id; payload.created_by=profile.id; const {error}=await sb.from('works').insert(payload); if(error) throw error; }
+    const payload={title:String(fd.get('title')||'').trim(),type:fd.get('type'),quantity,status:fd.get('status'),share_status:share,assigned_to:fd.get('person')||null,work_date:date,shared_date:share==='paylasildi'?(w?.shared_date||date):null,notes:String(fd.get('notes')||'').trim()||null};
+    if(w){
+      const {error}=await sb.from('works').update(payload).eq('id',w.id);if(error)throw error;
+    }else{
+      payload.firm_month_id=month.id;payload.created_by=profile.id;
+      const {error}=await sb.from('works').insert(payload);if(error)throw error;
+    }
   });
+
+  if(!w)setTimeout(()=>{
+    const form=document.getElementById('modalForm'),monthSelect=form?.querySelector('[name="package_month"]'),firmSelect=form?.querySelector('[name="firm"]'),dateInput=form?.querySelector('[name="date"]');
+    if(!form||!monthSelect||!firmSelect||!dateInput)return;
+    const syncMonth=()=>{
+      const key=String(monthSelect.value||selectedMonth),firms=firmsForMonth(key),keep=firmSelect.value;
+      firmSelect.innerHTML=firms.map(f=>`<option value="${f.id}">${escapeHtml(f.name)}</option>`).join('');
+      if(firms.some(f=>f.id===keep))firmSelect.value=keep;
+      const first=String(key).slice(0,7)+'-01',last=lastDay(key);
+      dateInput.min=first;dateInput.max=last;
+      if(String(dateInput.value||'').slice(0,7)!==String(key).slice(0,7))dateInput.value=defaultDateForMonth(key);
+      firmSelect.dispatchEvent(new Event('change',{bubbles:true}));
+      dateInput.dispatchEvent(new Event('change',{bubbles:true}));
+    };
+    monthSelect.addEventListener('change',syncMonth);
+    syncMonth();
+  },0);
 }
