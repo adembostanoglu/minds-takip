@@ -10,6 +10,8 @@
   let searchTerm='';
   let selectedYear=Number(String(typeof selectedMonth!=='undefined'?selectedMonth:'').slice(0,4))||Number(new Intl.DateTimeFormat('en',{timeZone:'Europe/Istanbul',year:'numeric'}).format(new Date()));
   let availableYears=[];
+  let savedMonthPickerHtml=null;
+  let savedMonthPickerValue=null;
 
   const money=v=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY',minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(v||0));
   const esc=v=>typeof escapeHtml==='function'?escapeHtml(String(v??'')):String(v??'');
@@ -38,28 +40,24 @@
 
   function syncTopbarYear(active){
     const monthPicker=document.getElementById('monthPicker');
-    const topActions=document.querySelector('.top-actions');
-    let yearPicker=document.getElementById('smtTopYearV170');
+    if(!monthPicker)return;
+    document.getElementById('smtTopYearV170')?.remove();
+
     if(active){
-      if(monthPicker)monthPicker.style.display='none';
-      if(topActions&&!yearPicker){
-        yearPicker=document.createElement('select');
-        yearPicker.id='smtTopYearV170';
-        yearPicker.className='select';
-        topActions.insertBefore(yearPicker,monthPicker||topActions.firstChild);
-        yearPicker.addEventListener('change',async e=>{
-          selectedYear=Number(e.target.value)||realYear();
-          searchTerm='';
-          await loadTracking();
-        });
+      if(savedMonthPickerHtml===null){
+        savedMonthPickerHtml=monthPicker.innerHTML;
+        savedMonthPickerValue=monthPicker.value;
       }
-      if(yearPicker){
-        yearPicker.style.display='';
-        yearPicker.innerHTML=availableYears.map(y=>`<option value="${y}" ${y===selectedYear?'selected':''}>${y}</option>`).join('');
-      }
-    }else{
-      if(monthPicker)monthPicker.style.display='';
-      if(yearPicker)yearPicker.style.display='none';
+      const years=availableYears.length?availableYears:[realYear(),realYear()+1];
+      monthPicker.innerHTML=years.map(y=>`<option value="year:${y}" ${y===selectedYear?'selected':''}>${y}</option>`).join('');
+      monthPicker.value='year:'+selectedYear;
+      monthPicker.dataset.socialYearMode='1';
+    }else if(monthPicker.dataset.socialYearMode==='1'){
+      monthPicker.innerHTML=savedMonthPickerHtml||'';
+      if(savedMonthPickerValue)monthPicker.value=savedMonthPickerValue;
+      delete monthPicker.dataset.socialYearMode;
+      savedMonthPickerHtml=null;
+      savedMonthPickerValue=null;
     }
   }
 
@@ -194,6 +192,16 @@
   }
 
   ensureUI();
+  document.getElementById('monthPicker')?.addEventListener('change',e=>{
+    const picker=e.currentTarget;
+    if(picker?.dataset?.socialYearMode!=='1')return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const value=String(picker.value||'');
+    selectedYear=Number(value.replace('year:',''))||realYear();
+    searchTerm='';
+    loadTracking();
+  },true);
   document.addEventListener('click',e=>{
     const nav=e.target.closest('.nav-item');
     if(!nav)return;
