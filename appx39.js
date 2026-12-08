@@ -36,6 +36,33 @@
   const rowFor=fid=>trackingRows.find(r=>r.firm_id===fid)||null;
   const paymentLabel=v=>v==='elden'?'Elden':v==='fatura'?'Fatura':'Tanımsız';
 
+  function syncTopbarYear(active){
+    const monthPicker=document.getElementById('monthPicker');
+    const topActions=document.querySelector('.top-actions');
+    let yearPicker=document.getElementById('smtTopYearV170');
+    if(active){
+      if(monthPicker)monthPicker.style.display='none';
+      if(topActions&&!yearPicker){
+        yearPicker=document.createElement('select');
+        yearPicker.id='smtTopYearV170';
+        yearPicker.className='select';
+        topActions.insertBefore(yearPicker,monthPicker||topActions.firstChild);
+        yearPicker.addEventListener('change',async e=>{
+          selectedYear=Number(e.target.value)||realYear();
+          searchTerm='';
+          await loadTracking();
+        });
+      }
+      if(yearPicker){
+        yearPicker.style.display='';
+        yearPicker.innerHTML=availableYears.map(y=>`<option value="${y}" ${y===selectedYear?'selected':''}>${y}</option>`).join('');
+      }
+    }else{
+      if(monthPicker)monthPicker.style.display='';
+      if(yearPicker)yearPicker.style.display='none';
+    }
+  }
+
   function installStyles(){
     if(document.getElementById('socialMediaTrackingV170Style'))return;
     const s=document.createElement('style');
@@ -99,6 +126,7 @@
       seen.add(row.firm_id);trackingRows.push(row);
     }
     render();
+    syncTopbarYear(true);
   }
 
   function showView(){
@@ -108,6 +136,7 @@
     document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
     document.getElementById(NAV_ID)?.classList.add('active');
     if(el('pageTitle'))el('pageTitle').textContent='Sosyal Medya Takip';
+    syncTopbarYear(true);
     loadTracking();
   }
 
@@ -119,7 +148,7 @@
     const totals=allFirms.reduce((a,f)=>{const r=rowFor(f.id),pkg=currentPackage(f),price=Number(r?.monthly_price||0);a.total+=price;a.post+=pkg.post;a.video+=pkg.video;if(r?.payment_type==='elden')a.cash+=price;if(r?.payment_type==='fatura')a.invoice+=price;return a;},{total:0,cash:0,invoice:0,post:0,video:0});
     const vatAmount=totals.invoice*(VAT_RATE/(1+VAT_RATE));
     host.innerHTML=`
-      <div class="smt-head-v170"><div><h2>Sosyal Medya Takip</h2><p>Yıl seçerek eski ve yeni sosyal medya fiyatlarını ayrı ayrı görüntüleyebilirsin.</p></div><div class="smt-head-tools-v170"><div class="smt-year-box-v170"><label>Yıl</label><select id="smtYearV170" class="smt-year-v170">${availableYears.map(y=>`<option value="${y}" ${y===selectedYear?'selected':''}>${y}</option>`).join('')}</select></div><span class="smt-admin-v170">🔒 Yalnızca Yönetici</span></div></div>
+      <div class="smt-head-v170"><div><h2>Sosyal Medya Takip</h2><p>Yıl seçerek eski ve yeni sosyal medya fiyatlarını ayrı ayrı görüntüleyebilirsin.</p></div><span class="smt-admin-v170">🔒 Yalnızca Yönetici</span></div>
       <div class="smt-kpis-v170">
         <div class="smt-kpi-v170"><small>Firma Sayısı</small><b>${allFirms.length}</b><span>${selectedYear} yılı</span></div>
         <div class="smt-kpi-v170 cash"><small>Elden Alınan</small><b>${money(totals.cash)}</b><span>${selectedYear} fiyatlarına göre</span></div>
@@ -137,8 +166,6 @@
         }).join('')||'<tr><td colspan="10"><div class="smt-empty-v170">Bu yıl için firma/fiyat kaydı bulunamadı.</div></td></tr>'}</tbody></table></div>
         <div class="smt-footer-v170"><span><b>${firms.length}</b> firma gösteriliyor</span><span>Toplam aylık ücret: <b>${money(totals.total)}</b></span></div>
       </div>`;
-    const yearSelect=document.getElementById('smtYearV170');
-    yearSelect?.addEventListener('change',async e=>{selectedYear=Number(e.target.value)||realYear();searchTerm='';await loadTracking();});
     const inp=document.getElementById('smtSearchV170');
     inp?.addEventListener('input',e=>{searchTerm=String(e.target.value||'').toLocaleLowerCase('tr-TR').trim();render();requestAnimationFrame(()=>{const n=document.getElementById('smtSearchV170');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length);}});});
     host.querySelectorAll('[data-smt-detail]').forEach(b=>b.addEventListener('click',()=>openDetail(b.dataset.smtDetail)));
@@ -150,8 +177,7 @@
     if(!isAdmin())return;
     const f=(state?.firms||[]).find(x=>x.id===fid);if(!f)return;
     const r=rowFor(fid),pkg=currentPackage(f),start=r?.start_date||String(f.created_at||'').slice(0,10),drawer=document.getElementById('smtDetailV170');
-    const selectedMonthYear=Number(String(monthKey()).slice(0,4));
-    const saveMonth=selectedMonthYear===selectedYear?monthKey():(r?.month||yearStart());
+    const saveMonth=r?.month||yearStart();
     drawer.innerHTML=`<div class="smt-detail-head-v170"><div><h3>${esc(f.name)} • Detay</h3><p>${selectedYear} sosyal medya fiyatı · Diğer yıllardaki kayıtlar değişmez</p></div><button class="smt-detail-close-v170" id="smtCloseV170">×</button></div><div class="smt-detail-body-v170"><div class="smt-detail-summary-v170"><div class="smt-detail-box-v170"><small>Paket</small><b>${pkg.post}+${pkg.video}</b></div><div class="smt-detail-box-v170"><small>Paket İçeriği</small><b>${pkg.post} Post + ${pkg.video} Video</b></div></div><form id="smtFormV170" class="smt-detail-form-v170"><div class="smt-field-v170"><label>Aylık Fiyat</label><input name="monthly_price" type="number" min="0" step="0.01" value="${Number(r?.monthly_price||0)}"></div><div class="smt-field-v170"><label>Ödeme Şekli</label><select name="payment_type"><option value="" ${!r?.payment_type?'selected':''}>Seçilmedi</option><option value="elden" ${r?.payment_type==='elden'?'selected':''}>Elden</option><option value="fatura" ${r?.payment_type==='fatura'?'selected':''}>Fatura</option></select></div><div class="smt-field-v170 full"><label>Başlangıç Tarihi</label><input name="start_date" type="date" value="${esc(start||'')}"><div class="smt-help-v170">${selectedYear} yılına ait fiyat kaydını düzenliyorsun. Başka bir yılın fiyatı bu işlemden etkilenmez.</div></div><div class="smt-field-v170 full"><label>Not</label><textarea name="note" maxlength="500" placeholder="Özel not ekleyebilirsin…">${esc(r?.note||'')}</textarea></div><div class="smt-field-v170 full"><button class="smt-save-v170" type="submit">Kaydet</button></div></form></div>`;
     document.getElementById('smtDetailBackV170')?.classList.add('open');drawer.classList.add('open');
     document.getElementById('smtCloseV170')?.addEventListener('click',closeDetail);
@@ -168,6 +194,10 @@
   }
 
   ensureUI();
-  document.getElementById('monthPicker')?.addEventListener('change',()=>{setTimeout(()=>{if(document.getElementById(VIEW_ID)?.classList.contains('active-view'))loadTracking();},0);});
+  document.addEventListener('click',e=>{
+    const nav=e.target.closest('.nav-item');
+    if(!nav)return;
+    setTimeout(()=>syncTopbarYear(nav.dataset.view===VIEW_ID),0);
+  },true);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('smtDetailV170')?.classList.contains('open'))closeDetail();});
 })();
