@@ -29,6 +29,21 @@
   };
   const rowFor=fid=>trackingRows.find(r=>r.firm_id===fid)||null;
   const paymentLabel=v=>v==='elden'?'Elden':v==='fatura'?'Fatura':'Tanımsız';
+  const parsePriceTr=value=>{
+    let s=String(value??'').trim().replace(/[₺\s]/g,'').replace(/[^0-9,.-]/g,'');
+    if(!s)return 0;
+    if(s.includes(',')&&s.includes('.')){
+      s=s.replace(/\./g,'').replace(',','.');
+    }else if(s.includes(',')){
+      if(/^\d{1,3}(,\d{3})+$/.test(s))s=s.replace(/,/g,'');
+      else s=s.replace(',','.');
+    }else if(s.includes('.')&&/^\d{1,3}(\.\d{3})+$/.test(s)){
+      s=s.replace(/\./g,'');
+    }
+    const n=Number(s);
+    return Number.isFinite(n)?n:NaN;
+  };
+
 
   function syncTopbarYear(active){
     const monthPicker=document.getElementById('monthPicker');
@@ -176,12 +191,12 @@
     const f=(state?.firms||[]).find(x=>x.id===fid);if(!f)return;
     const r=rowFor(fid),pkg=currentPackage(f),start=r?.start_date||String(f.created_at||'').slice(0,10),drawer=document.getElementById('smtDetailV170');
     const saveMonth=r?.month||yearStart();
-    drawer.innerHTML=`<div class="smt-detail-head-v170"><div><h3>${esc(f.name)} • Detay</h3><p>${selectedYear} sosyal medya fiyatı · Diğer yıllardaki kayıtlar değişmez</p></div><button class="smt-detail-close-v170" id="smtCloseV170">×</button></div><div class="smt-detail-body-v170"><div class="smt-detail-summary-v170"><div class="smt-detail-box-v170"><small>Paket</small><b>${pkg.post}+${pkg.video}</b></div><div class="smt-detail-box-v170"><small>Paket İçeriği</small><b>${pkg.post} Post + ${pkg.video} Video</b></div></div><form id="smtFormV170" class="smt-detail-form-v170"><div class="smt-field-v170"><label>Aylık Fiyat</label><input name="monthly_price" type="number" min="0" step="0.01" value="${Number(r?.monthly_price||0)}"></div><div class="smt-field-v170"><label>Ödeme Şekli</label><select name="payment_type"><option value="" ${!r?.payment_type?'selected':''}>Seçilmedi</option><option value="elden" ${r?.payment_type==='elden'?'selected':''}>Elden</option><option value="fatura" ${r?.payment_type==='fatura'?'selected':''}>Fatura</option></select></div><div class="smt-field-v170 full"><label>Başlangıç Tarihi</label><input name="start_date" type="date" value="${esc(start||'')}"><div class="smt-help-v170">${selectedYear} yılına ait fiyat kaydını düzenliyorsun. Başka bir yılın fiyatı bu işlemden etkilenmez.</div></div><div class="smt-field-v170 full"><label>Not</label><textarea name="note" maxlength="500" placeholder="Özel not ekleyebilirsin…">${esc(r?.note||'')}</textarea></div><div class="smt-field-v170 full"><button class="smt-save-v170" type="submit">Kaydet</button></div></form></div>`;
+    drawer.innerHTML=`<div class="smt-detail-head-v170"><div><h3>${esc(f.name)} • Detay</h3><p>${selectedYear} sosyal medya fiyatı · Diğer yıllardaki kayıtlar değişmez</p></div><button class="smt-detail-close-v170" id="smtCloseV170">×</button></div><div class="smt-detail-body-v170"><div class="smt-detail-summary-v170"><div class="smt-detail-box-v170"><small>Paket</small><b>${pkg.post}+${pkg.video}</b></div><div class="smt-detail-box-v170"><small>Paket İçeriği</small><b>${pkg.post} Post + ${pkg.video} Video</b></div></div><form id="smtFormV170" class="smt-detail-form-v170"><div class="smt-field-v170"><label>Aylık Fiyat</label><input name="monthly_price" type="text" inputmode="decimal" autocomplete="off" placeholder="Örn. 28.500" value="${Number(r?.monthly_price||0)}"></div><div class="smt-field-v170"><label>Ödeme Şekli</label><select name="payment_type"><option value="" ${!r?.payment_type?'selected':''}>Seçilmedi</option><option value="elden" ${r?.payment_type==='elden'?'selected':''}>Elden</option><option value="fatura" ${r?.payment_type==='fatura'?'selected':''}>Fatura</option></select></div><div class="smt-field-v170 full"><label>Başlangıç Tarihi</label><input name="start_date" type="date" value="${esc(start||'')}"><div class="smt-help-v170">${selectedYear} yılına ait fiyat kaydını düzenliyorsun. Başka bir yılın fiyatı bu işlemden etkilenmez.</div></div><div class="smt-field-v170 full"><label>Not</label><textarea name="note" maxlength="500" placeholder="Özel not ekleyebilirsin…">${esc(r?.note||'')}</textarea></div><div class="smt-field-v170 full"><button class="smt-save-v170" type="submit">Kaydet</button></div></form></div>`;
     document.getElementById('smtDetailBackV170')?.classList.add('open');drawer.classList.add('open');
     document.getElementById('smtCloseV170')?.addEventListener('click',closeDetail);
     document.getElementById('smtFormV170')?.addEventListener('submit',async e=>{
       e.preventDefault();
-      const fd=new FormData(e.currentTarget),price=Number(fd.get('monthly_price')||0),payment=String(fd.get('payment_type')||'')||null,startDate=String(fd.get('start_date')||'')||null,note=String(fd.get('note')||'').trim()||null;
+      const fd=new FormData(e.currentTarget),price=parsePriceTr(fd.get('monthly_price')),payment=String(fd.get('payment_type')||'')||null,startDate=String(fd.get('start_date')||'')||null,note=String(fd.get('note')||'').trim()||null;
       if(!Number.isFinite(price)||price<0)return toast('Aylık fiyat geçerli bir tutar olmalı.',true);
       const btn=e.currentTarget.querySelector('[type="submit"]');btn.disabled=true;btn.textContent='Kaydediliyor…';
       const payload={firm_id:fid,month:saveMonth,monthly_price:price,payment_type:payment,start_date:startDate,note,created_by:profile?.id||null};
