@@ -113,30 +113,32 @@
 
   function render(){
     const host=document.getElementById(VIEW_ID);if(!host||!isAdmin())return;
-    const allFirms=monthFirms();
+    const allFirms=yearFirms();
     const orderNo=new Map(allFirms.map((f,i)=>[f.id,i+1]));
     const firms=allFirms.filter(f=>!searchTerm||String(f.name||'').toLocaleLowerCase('tr-TR').includes(searchTerm));
     const totals=allFirms.reduce((a,f)=>{const r=rowFor(f.id),pkg=currentPackage(f),price=Number(r?.monthly_price||0);a.total+=price;a.post+=pkg.post;a.video+=pkg.video;if(r?.payment_type==='elden')a.cash+=price;if(r?.payment_type==='fatura')a.invoice+=price;return a;},{total:0,cash:0,invoice:0,post:0,video:0});
     const vatAmount=totals.invoice*(VAT_RATE/(1+VAT_RATE));
     host.innerHTML=`
-      <div class="smt-head-v170"><div><h2>Sosyal Medya Takip</h2><p>Firmalar modülündeki sosyal medya müşterileri burada otomatik listelenir. Paket bilgileri mevcut firma kayıtlarından alınır.</p></div><span class="smt-admin-v170">🔒 Yalnızca Yönetici</span></div>
+      <div class="smt-head-v170"><div><h2>Sosyal Medya Takip</h2><p>Yıl seçerek eski ve yeni sosyal medya fiyatlarını ayrı ayrı görüntüleyebilirsin.</p></div><div class="smt-head-tools-v170"><div class="smt-year-box-v170"><label>Yıl</label><select id="smtYearV170" class="smt-year-v170">${availableYears.map(y=>`<option value="${y}" ${y===selectedYear?'selected':''}>${y}</option>`).join('')}</select></div><span class="smt-admin-v170">🔒 Yalnızca Yönetici</span></div></div>
       <div class="smt-kpis-v170">
-        <div class="smt-kpi-v170"><small>Aktif Firma Sayısı</small><b>${allFirms.length}</b><span>${typeof prettyMonth==='function'?prettyMonth(monthKey()):monthKey()}</span></div>
-        <div class="smt-kpi-v170 cash"><small>Elden Alınan</small><b>${money(totals.cash)}</b><span>Bu ay elden tahsil edilen</span></div>
+        <div class="smt-kpi-v170"><small>Firma Sayısı</small><b>${allFirms.length}</b><span>${selectedYear} yılı</span></div>
+        <div class="smt-kpi-v170 cash"><small>Elden Alınan</small><b>${money(totals.cash)}</b><span>${selectedYear} fiyatlarına göre</span></div>
         <div class="smt-kpi-v170 invoice"><small>Fatura Kesilen</small><b>${money(totals.invoice)}</b><span>KDV dahil fatura toplamı</span></div>
         <div class="smt-kpi-v170 vat"><small>Çıkan KDV (%20)</small><b>${money(vatAmount)}</b><span>KDV dahil tutarın içindeki vergi</span></div>
-        <div class="smt-kpi-v170 total"><small>Genel Toplam</small><b>${money(totals.total)}</b><span>Bu ay toplam sosyal medya geliri</span></div>
+        <div class="smt-kpi-v170 total"><small>Genel Toplam</small><b>${money(totals.total)}</b><span>${selectedYear} yılı fiyat toplamı</span></div>
         <div class="smt-kpi-v170 package"><small>Toplam Post</small><b>${totals.post}</b><span>Taahhüt edilen post</span></div>
         <div class="smt-kpi-v170 package"><small>Toplam Video</small><b>${totals.video}</b><span>Taahhüt edilen video</span></div>
       </div>
       <div class="smt-panel-v170">
-        <div class="smt-panel-head-v170"><h3>Sosyal Medya Firmaları</h3><input id="smtSearchV170" class="smt-search-v170" placeholder="Firma ara…" value="${esc(searchTerm)}"></div>
+        <div class="smt-panel-head-v170"><h3>Sosyal Medya Firmaları · ${selectedYear}</h3><input id="smtSearchV170" class="smt-search-v170" placeholder="Firma ara…" value="${esc(searchTerm)}"></div>
         <div class="smt-table-wrap-v170"><table class="smt-table-v170"><thead><tr><th class="smt-no-v175">No</th><th>Firma Adı</th><th>Aylık Fiyat</th><th>Paket</th><th>Paket İçeriği</th><th>Başlangıç Tarihi</th><th>Ödeme Şekli</th><th>Durum</th><th>Not</th><th>İşlem</th></tr></thead><tbody>${firms.map(f=>{
           const r=rowFor(f.id),pkg=currentPackage(f),pay=r?.payment_type||'',start=r?.start_date||String(f.created_at||'').slice(0,10),has=!!r,no=orderNo.get(f.id)||1;
           return `<tr><td class="smt-no-v175">${String(no).padStart(2,'0')}</td><td><div class="smt-firm-v170">${typeof firmLogo==='function'?firmLogo(f):''}<b>${esc(f.name)}</b></div></td><td class="smt-price-v170">${has?money(r.monthly_price):'—'}</td><td class="smt-package-v170">${pkg.post}+${pkg.video}</td><td>${pkg.post} Post + ${pkg.video} Video</td><td>${formatDateSafe(start)}</td><td><span class="smt-pay-v170 ${pay||'none'}">${paymentLabel(pay)}</span></td><td><span class="badge ${f.active?'green':'orange'}">${f.active?'Aktif':'Pasif'}</span></td><td><div class="smt-note-v170" title="${esc(r?.note||'')}">${esc(r?.note||'—')}</div></td><td><button class="small-primary" data-smt-detail="${f.id}">Detay</button></td></tr>`;
-        }).join('')||'<tr><td colspan="10"><div class="smt-empty-v170">Bu ay için firma bulunamadı.</div></td></tr>'}</tbody></table></div>
+        }).join('')||'<tr><td colspan="10"><div class="smt-empty-v170">Bu yıl için firma/fiyat kaydı bulunamadı.</div></td></tr>'}</tbody></table></div>
         <div class="smt-footer-v170"><span><b>${firms.length}</b> firma gösteriliyor</span><span>Toplam aylık ücret: <b>${money(totals.total)}</b></span></div>
       </div>`;
+    const yearSelect=document.getElementById('smtYearV170');
+    yearSelect?.addEventListener('change',async e=>{selectedYear=Number(e.target.value)||realYear();searchTerm='';await loadTracking();});
     const inp=document.getElementById('smtSearchV170');
     inp?.addEventListener('input',e=>{searchTerm=String(e.target.value||'').toLocaleLowerCase('tr-TR').trim();render();requestAnimationFrame(()=>{const n=document.getElementById('smtSearchV170');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length);}});});
     host.querySelectorAll('[data-smt-detail]').forEach(b=>b.addEventListener('click',()=>openDetail(b.dataset.smtDetail)));
