@@ -22,7 +22,7 @@
   load('data-minds-v211-attendance-overtime-notes','appx54.js?v=2850','V1.21.1 overtime work notes module could not be loaded');
   load('data-minds-v228-works-by-person','appx55.js?v=2280','V1.22.8 state-driven grouped work tracking module could not be loaded');
   load('data-minds-v168-firm-package-completion','appx38.js?v=3180','V1.16.8 firm package completion module could not be loaded');
-  load('data-minds-v177-social-media-tracking','appx39.js?v=3250','V1.17.7 social media tracking module could not be loaded');
+  load('data-minds-v177-social-media-tracking','appx39.js?v=3260','V1.17.7 social media tracking module could not be loaded');
   load('data-minds-v214-attendance-staff-only','appx41.js?v=2140','V1.21.4 attendance staff-only stabilization module could not be loaded');
   load('data-minds-v178-activity-by-person','appx42.js?v=1780','V1.17.8 person-grouped activity module could not be loaded');
   load('data-minds-v179-extras-by-person','appx43.js?v=1790','V1.17.9 person-grouped extra works module could not be loaded');
