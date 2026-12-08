@@ -8,17 +8,29 @@
   const VAT_RATE=.20;
   let trackingRows=[];
   let searchTerm='';
+  let selectedYear=Number(String(typeof selectedMonth!=='undefined'?selectedMonth:'').slice(0,4))||Number(new Intl.DateTimeFormat('en',{timeZone:'Europe/Istanbul',year:'numeric'}).format(new Date()));
+  let availableYears=[];
 
   const money=v=>new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY',minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(v||0));
   const esc=v=>typeof escapeHtml==='function'?escapeHtml(String(v??'')):String(v??'');
   const monthKey=()=>String(typeof selectedMonth!=='undefined'?selectedMonth:'').slice(0,10);
   const formatDateSafe=v=>v?(typeof formatDate==='function'?formatDate(v):String(v).slice(0,10)):'—';
-  const monthFirms=()=>{
-    const source=typeof selectedMonthFirms==='function'?selectedMonthFirms():(state?.firms||[]);
-    return (source||[]).filter(f=>f.active===true);
+  const yearStart=()=>selectedYear+'-01-01';
+  const yearEnd=()=>selectedYear+'-12-31';
+  const realYear=()=>Number(new Intl.DateTimeFormat('en',{timeZone:'Europe/Istanbul',year:'numeric'}).format(new Date()));
+  const sortFirms=arr=>[...arr].sort((a,b)=>new Date(a.list_order_at||a.created_at||0)-new Date(b.list_order_at||b.created_at||0));
+  const yearFirms=()=>{
+    const tracked=new Set(trackingRows.map(r=>String(r.firm_id)));
+    const end=yearEnd();
+    return sortFirms((state?.firms||[]).filter(f=>{
+      if(tracked.has(String(f.id)))return true;
+      const created=String(f.created_at||'').slice(0,10);
+      return f.active===true&&(!created||created<=end);
+    }));
   };
   const currentPackage=f=>{
-    const fm=(state?.months||[]).find(m=>m.firm_id===f.id&&m.month===monthKey());
+    const rows=(state?.months||[]).filter(m=>String(m.firm_id)===String(f.id)&&String(m.month||'').slice(0,4)===String(selectedYear)).sort((a,b)=>String(b.month).localeCompare(String(a.month)));
+    const fm=rows[0]||null;
     return {post:Number(fm?.post_quota??f.default_post_quota??0),video:Number(fm?.video_quota??f.default_video_quota??0)};
   };
   const rowFor=fid=>trackingRows.find(r=>r.firm_id===fid)||null;
