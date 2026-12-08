@@ -41,7 +41,7 @@
     const s=document.createElement('style');
     s.id='socialMediaTrackingV170Style';
     s.textContent=`
-      .smt-head-v170{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:18px}.smt-head-v170 h2{margin:0 0 6px;font-size:24px;letter-spacing:-.4px}.smt-head-v170 p{margin:0;color:#8e9aa3;font-size:13px}.smt-admin-v170{display:inline-flex;align-items:center;gap:6px;border:1px solid #625d22;background:#1b1b0d;color:#ece52c;border-radius:9px;padding:7px 10px;font-size:11px;font-weight:800;white-space:nowrap}
+      .smt-head-v170{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:18px}.smt-head-v170 h2{margin:0 0 6px;font-size:24px;letter-spacing:-.4px}.smt-head-v170 p{margin:0;color:#8e9aa3;font-size:13px}.smt-head-tools-v170{display:flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:flex-end}.smt-year-box-v170{display:flex;align-items:center;gap:8px;border:1px solid #3a4449;background:#11191d;border-radius:10px;padding:5px 7px 5px 10px}.smt-year-box-v170 label{font-size:9px;font-weight:900;color:#8f9ba1;text-transform:uppercase;letter-spacing:.45px}.smt-year-v170{height:31px;min-width:92px;border:1px solid #615d20;border-radius:7px;background:#201f0d;color:#ece52c;font-weight:900;padding:0 10px;outline:none}.smt-admin-v170{display:inline-flex;align-items:center;gap:6px;border:1px solid #625d22;background:#1b1b0d;color:#ece52c;border-radius:9px;padding:7px 10px;font-size:11px;font-weight:800;white-space:nowrap}
       .smt-kpis-v170{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px;margin-bottom:16px}.smt-kpi-v170{border:1px solid #29343a;border-radius:14px;background:#10171b;padding:16px;min-height:106px;box-sizing:border-box}.smt-kpi-v170 small{display:block;color:#8c989f;font-size:10px;text-transform:uppercase;letter-spacing:.35px;margin-bottom:9px}.smt-kpi-v170 b{display:block;color:#f0f3f4;font-size:22px;line-height:1.15;letter-spacing:-.4px}.smt-kpi-v170 span{display:block;color:#7f8b92;font-size:10px;margin-top:8px}.smt-kpi-v170.cash{border-color:#28533c}.smt-kpi-v170.cash b{color:#91d47a}.smt-kpi-v170.invoice{border-color:#294a61}.smt-kpi-v170.invoice b{color:#8bcdf3}.smt-kpi-v170.vat{border-color:#5b4928;background:#18160f}.smt-kpi-v170.vat b{color:#e8c46f}.smt-kpi-v170.total{border-color:#625d22;background:#191a0e}.smt-kpi-v170.total b{color:#ece52c}.smt-kpi-v170.package b{color:#e8edef}
       .smt-panel-v170{border:1px solid #29343a;border-radius:14px;background:#0f161a;overflow:hidden}.smt-panel-head-v170{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid #263036}.smt-panel-head-v170 h3{margin:0;font-size:17px}.smt-search-v170{width:min(340px,46vw);height:38px;border-radius:9px;border:1px solid #344047;background:#121a1f;color:#edf1f2;padding:0 12px;outline:none}.smt-search-v170:focus{border-color:#6b6723;box-shadow:0 0 0 2px rgba(236,229,44,.07)}
       .smt-table-wrap-v170{overflow:auto}.smt-table-v170{width:100%;border-collapse:collapse;min-width:1080px}.smt-table-v170 th,.smt-table-v170 td{padding:13px 14px;border-bottom:1px solid #222c31;text-align:left;white-space:nowrap;font-size:12px}.smt-table-v170 th{color:#8d999f;font-size:10px;text-transform:uppercase;letter-spacing:.25px;background:#12191d}.smt-table-v170 tr:last-child td{border-bottom:0}.smt-no-v175{width:48px;min-width:48px;max-width:48px;text-align:center!important;color:#ece52c!important;font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:.35px}.smt-firm-v170{display:flex;align-items:center;gap:10px}.smt-firm-v170 .firm-logo{width:34px;height:34px;min-width:34px}.smt-price-v170{font-weight:800;color:#eef2f3}.smt-package-v170{font-weight:800;color:#ece52c}.smt-note-v170{max-width:210px;overflow:hidden;text-overflow:ellipsis;color:#b7c0c4}.smt-pay-v170{display:inline-flex;border-radius:7px;padding:5px 8px;font-size:10px;font-weight:800}.smt-pay-v170.elden{background:#113522;color:#91d47a}.smt-pay-v170.fatura{background:#122b3b;color:#8bcdf3}.smt-pay-v170.none{background:#262d31;color:#9ba5aa}.smt-footer-v170{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 18px;border-top:1px solid #263036;color:#829097;font-size:11px}.smt-footer-v170 b{color:#e8edef}
@@ -85,13 +85,18 @@
 
   async function loadTracking(){
     if(!isAdmin())return;
-    const {data,error}=await sb.from('social_media_tracking').select('*').lte('month',monthKey()).order('month',{ascending:false});
-    if(error){console.error('[Sosyal Medya Takip]',error);toast('Sosyal medya takip verileri alınamadı.',true);return;}
+    const [rowsRes,yearsRes]=await Promise.all([
+      sb.from('social_media_tracking').select('*').gte('month',yearStart()).lte('month',yearEnd()).order('month',{ascending:false}),
+      sb.from('social_media_tracking').select('month').order('month',{ascending:false})
+    ]);
+    if(rowsRes.error){console.error('[Sosyal Medya Takip]',rowsRes.error);toast('Sosyal medya takip verileri alınamadı.',true);return;}
+    const baseYears=(yearsRes.data||[]).map(x=>Number(String(x.month||'').slice(0,4))).filter(Boolean);
+    availableYears=[...new Set([...baseYears,realYear(),realYear()+1,selectedYear])].sort((a,b)=>b-a);
     const seen=new Set();
     trackingRows=[];
-    for(const r of (data||[])){
-      if(seen.has(r.firm_id))continue;
-      seen.add(r.firm_id);trackingRows.push(r);
+    for(const row of (rowsRes.data||[])){
+      if(seen.has(row.firm_id))continue;
+      seen.add(row.firm_id);trackingRows.push(row);
     }
     render();
   }
