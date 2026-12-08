@@ -20,13 +20,7 @@
   const realYear=()=>Number(new Intl.DateTimeFormat('en',{timeZone:'Europe/Istanbul',year:'numeric'}).format(new Date()));
   const sortFirms=arr=>[...arr].sort((a,b)=>new Date(a.list_order_at||a.created_at||0)-new Date(b.list_order_at||b.created_at||0));
   const yearFirms=()=>{
-    const tracked=new Set(trackingRows.map(r=>String(r.firm_id)));
-    const end=yearEnd();
-    return sortFirms((state?.firms||[]).filter(f=>{
-      if(tracked.has(String(f.id)))return true;
-      const created=String(f.created_at||'').slice(0,10);
-      return f.active===true&&(!created||created<=end);
-    }));
+    return sortFirms((state?.firms||[]).filter(f=>f.active===true));
   };
   const currentPackage=f=>{
     const rows=(state?.months||[]).filter(m=>String(m.firm_id)===String(f.id)&&String(m.month||'').slice(0,4)===String(selectedYear)).sort((a,b)=>String(b.month).localeCompare(String(a.month)));
