@@ -3,7 +3,7 @@
   const load=(flag,src,err)=>{if(document.querySelector(`script[${flag}]`))return;const s=document.createElement('script');s.src=src;s.async=false;s.setAttribute(flag,'1');s.onerror=()=>console.error(err);document.body.appendChild(s);};
   load('data-minds-v214-long-session-stability','appx58.js?v=2140','V1.21.4 long-session stability module could not be loaded');
   load('data-minds-v135-bootstrap','appx22.js?v=1351','V1.13.5 bootstrap module could not be loaded');
-  load('data-minds-v202-staff-device-policy','appx50.js?v=2020','V1.20.2 staff device access policy module could not be loaded');
+  load('data-minds-v202-staff-device-policy','appx50.js?v=3280','V1.20.2 staff device access policy module could not be loaded');
   load('data-minds-v136-target-actual','appx23.js?v=1360','V1.13.6 target/actual summary module could not be loaded');
   load('data-minds-v140-external-extras','appx24.js?v=1400','V1.14 weighted extra work module could not be loaded');
   load('data-minds-v241-carryover-history','appx25.js?v=2900','V1.24.1 monthly carryover accordion history module could not be loaded');
