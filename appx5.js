@@ -191,8 +191,9 @@ function openWorkModal(w=null,requestedMonth=null){
   window.__mindsHistoricalPackageEntryV329=true;
 
   const prevMonthKey=()=>{
-    const d=new Date();
-    return `${d.getFullYear()}-${String(d.getMonth()).padStart(2,'0')}-01`;
+    const now=new Date();
+    const d=new Date(now.getFullYear(),now.getMonth()-1,1);
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-01`;
   };
   const label=key=>{
     try{return typeof prettyMonth==='function'?prettyMonth(key):key;}catch(_e){return key;}
