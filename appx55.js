@@ -1,4 +1,4 @@
-// V1.22.8 — İş Takibi: gruplu görünüm artık gizli tablo DOM'undan değil doğrudan state verisinden üretilir.
+// V1.23.0 — İş Takibi: başlayan işler bitene kadar her gün görünür; tamamlandığı gün Tamamlandı olarak kapanır.
 (function bootWorksByPersonV228(){
   if(window.__mindsWorksByPersonV228)return;
   window.__mindsWorksByPersonV228=true;
@@ -11,6 +11,61 @@
 
   function rank(name){const n=norm(name);const i=ORDER.findIndex(x=>n.includes(norm(x)));return i<0?999:i;}
   function dateKey(v){const s=String(v||'').slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(s)?s.replaceAll('-',''):'00000000';}
+  function isoFromTimestamp(v){
+    if(!v)return '';
+    const d=new Date(v);if(Number.isNaN(d.getTime()))return String(v).slice(0,10);
+    try{
+      const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d);
+      const get=t=>parts.find(x=>x.type===t)?.value||'';
+      return `${get('year')}-${get('month')}-${get('day')}`;
+    }catch(_e){return String(v).slice(0,10);}
+  }
+  function addDays(v,n=1){
+    const [y,m,d]=String(v||'').slice(0,10).split('-').map(Number);
+    if(!y||!m||!d)return '';
+    const x=new Date(Date.UTC(y,m-1,d+n));
+    return `${x.getUTCFullYear()}-${String(x.getUTCMonth()+1).padStart(2,'0')}-${String(x.getUTCDate()).padStart(2,'0')}`;
+  }
+  function monthEnd(v){
+    const [y,m]=String(v||'').slice(0,7).split('-').map(Number);
+    if(!y||!m)return '';
+    const d=new Date(Date.UTC(y,m,0));
+    return `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,'0')}-${String(d.getUTCDate()).padStart(2,'0')}`;
+  }
+  function completionDate(w){
+    if(w?.status!=='onaylandi')return '';
+    return isoFromTimestamp(w.approved_at||w.updated_at||w.ready_at||w.work_date);
+  }
+  function todayKey(){
+    try{return typeof todayISO==='function'?todayISO():isoFromTimestamp(new Date());}
+    catch(_e){return isoFromTimestamp(new Date());}
+  }
+  function timelineEntries(rows){
+    const out=[],monthStart=String(selectedMonth||'').slice(0,7)+'-01',mEnd=monthEnd(selectedMonth),today=todayKey();
+    rows.forEach(w=>{
+      const start=String(w.work_date||'').slice(0,10);
+      if(!start)return;
+      const done=completionDate(w);
+      const shouldSpan=w.status==='devam_ediyor'||!!done;
+      let end=start;
+      if(done)end=done<start?start:done;
+      else if(w.status==='devam_ediyor')end=today>start?today:start;
+      if(end>mEnd)end=mEnd;
+      let cur=start<monthStart?monthStart:start;
+      if(cur>end)return;
+      if(!shouldSpan){
+        out.push({w,date:start,displayStatus:w.status,isCompletion:false});
+        return;
+      }
+      let guard=0;
+      while(cur&&cur<=end&&guard<62){
+        const isCompletion=!!done&&cur===done;
+        out.push({w,date:cur,displayStatus:isCompletion?'onaylandi':'devam_ediyor',isCompletion});
+        cur=addDays(cur,1);guard++;
+      }
+    });
+    return out;
+  }
   function visibleWorks(){
     if(typeof state==='undefined'||!Array.isArray(state.works)||!Array.isArray(state.months))return [];
     const monthIds=new Set(state.months.filter(m=>m.month===selectedMonth).map(m=>m.id));
@@ -22,10 +77,11 @@
     return f?.name||'—';
   }
   function personNameFor(w){return state.profiles.find(p=>p.id===w.assigned_to)?.full_name||'—';}
-  function statusHtml(w){
-    const prep=typeof workStatusLabel==='function'?workStatusLabel(w.status):w.status;
+  function statusHtml(w,displayStatus=w.status){
+    const prep=displayStatus==='onaylandi'?'Tamamlandı':displayStatus==='devam_ediyor'?'Devam Ediyor':(typeof workStatusLabel==='function'?workStatusLabel(displayStatus):displayStatus);
+    const prepClass=displayStatus==='onaylandi'?'green':'yellow';
     const share=typeof shareLabel==='function'?shareLabel(w.share_status):w.share_status;
-    return `<span class="badge yellow">${esc(prep)}</span><span class="badge ${w.share_status==='paylasildi'?'green':'orange'}">${esc(share)}</span>`;
+    return `<span class="badge ${prepClass}">${esc(prep)}</span><span class="badge ${w.share_status==='paylasildi'?'green':'orange'}">${esc(share)}</span>`;
   }
 
   function installStyle(){
@@ -74,33 +130,37 @@
 
   function rebuild(force=false){
     const host=ensureHost();if(!host)return;
-    const rows=visibleWorks().filter(w=>w.assigned_to&&personNameFor(w)!=='—');
-    const signature=[selectedMonth,...rows.map(w=>[w.id,w.updated_at,w.assigned_to,w.status,w.share_status,w.quantity,w.work_date].join(':'))].join('|');
+    const works=visibleWorks().filter(w=>w.assigned_to&&personNameFor(w)!=='—');
+    const entries=timelineEntries(works);
+    const signature=[selectedMonth,todayKey(),...works.map(w=>[w.id,w.updated_at,w.approved_at||'',w.ready_at||'',w.assigned_to,w.status,w.share_status,w.quantity,w.work_date].join(':'))].join('|');
     if(!force&&signature===lastSignature&&host.children.length)return;
     lastSignature=signature;
 
     let people=(state.profiles||[]).filter(p=>p.active&&p.role!=='admin').sort((a,b)=>rank(a.full_name)-rank(b.full_name)||a.full_name.localeCompare(b.full_name,'tr'));
     if(!(typeof isAdmin==='function'&&isAdmin())){
-      const ids=new Set(rows.map(w=>w.assigned_to));if(profile?.id)ids.add(profile.id);people=people.filter(p=>ids.has(p.id));
+      const ids=new Set(works.map(w=>w.assigned_to));if(profile?.id)ids.add(profile.id);people=people.filter(p=>ids.has(p.id));
     }
     if(!people.length){host.innerHTML='<div class="works-person-card-v228"><div class="works-empty-v228">Bu ay için iş kaydı bulunmuyor.</div></div>';return;}
 
     host.innerHTML=people.map(p=>{
-      const arr=rows.filter(w=>w.assigned_to===p.id).sort((a,b)=>dateKey(b.work_date).localeCompare(dateKey(a.work_date))||String(b.created_at||'').localeCompare(String(a.created_at||'')));
-      const dates=[...new Set(arr.map(w=>w.work_date))];
+      const personWorks=works.filter(w=>w.assigned_to===p.id);
+      const arr=entries.filter(e=>e.w.assigned_to===p.id).sort((a,b)=>dateKey(b.date).localeCompare(dateKey(a.date))||String(b.w.created_at||'').localeCompare(String(a.w.created_at||'')));
+      const dates=[...new Set(arr.map(e=>e.date))];
       let seq=0;
       const blocks=dates.map(date=>{
-        const dayJobs=arr.filter(w=>w.work_date===date);
-        const jobs=dayJobs.map(w=>{
+        const dayEntries=arr.filter(e=>e.date===date);
+        const jobs=dayEntries.map(entry=>{
+          const w=entry.w;
           seq+=1;const jobNo=String(seq).padStart(2,'0'),q=qty(w),type=typeof typeLabel==='function'?typeLabel(w.type):w.type;
           const actions=(typeof staffOwnWork==='function'&&staffOwnWork(w))?`<button class="small-primary" data-edit-work="${w.id}">Güncelle</button>`:'';
-          return `<div class="works-job-v228" data-work-id="${w.id}"><div class="works-job-top-v228"><div class="works-job-main-v228"><span class="works-job-index-v228">${jobNo}</span><div class="works-firm-v228" title="${esc(firmNameFor(w))}">${esc(firmNameFor(w))}</div></div><div class="works-type-v228">${esc(type)}</div></div><div class="works-title-v228">${esc(w.title||'İş')}${q>1?`<small>${q} adet</small>`:''}</div><div class="works-status-v228">${statusHtml(w)}</div><div class="works-actions-v228">${actions}</div></div>`;
+          const continuity=entry.displayStatus==='devam_ediyor'&&String(w.work_date).slice(0,10)!==date?`<small>Başlangıç: ${typeof formatDate==='function'?formatDate(w.work_date):w.work_date}</small>`:'';
+          return `<div class="works-job-v228" data-work-id="${w.id}" data-display-date="${date}"><div class="works-job-top-v228"><div class="works-job-main-v228"><span class="works-job-index-v228">${jobNo}</span><div class="works-firm-v228" title="${esc(firmNameFor(w))}">${esc(firmNameFor(w))}</div></div><div class="works-type-v228">${esc(type)}</div></div><div class="works-title-v228">${esc(w.title||'İş')}${q>1?`<small>${q} adet</small>`:''}${continuity}</div><div class="works-status-v228">${statusHtml(w,entry.displayStatus)}</div><div class="works-actions-v228">${actions}</div></div>`;
         }).join('');
         const label=typeof formatDate==='function'?formatDate(date):date;
-        return `<div class="works-date-block-v228"><div class="works-date-head-v228">${esc(label)} <span class="works-date-count-v228">• ${dayJobs.length} iş</span></div>${jobs}</div>`;
+        return `<div class="works-date-block-v228"><div class="works-date-head-v228">${esc(label)} <span class="works-date-count-v228">• ${dayEntries.length} iş</span></div>${jobs}</div>`;
       }).join('');
       const no=rank(p.full_name)<999?rank(p.full_name)+1:'';
-      return `<section class="works-person-card-v228" data-person-id="${p.id}"><div class="works-person-head-v228"><div class="works-person-name-v228">${no?`<span class="works-person-no-v228">${no}</span>`:''}<span>${esc(p.full_name)}</span></div><span class="works-person-count-v228">${arr.length} kayıt</span></div><div class="works-person-body-v228">${blocks||'<div class="works-empty-v228">Bu ay kayıt yok.</div>'}</div></section>`;
+      return `<section class="works-person-card-v228" data-person-id="${p.id}"><div class="works-person-head-v228"><div class="works-person-name-v228">${no?`<span class="works-person-no-v228">${no}</span>`:''}<span>${esc(p.full_name)}</span></div><span class="works-person-count-v228">${personWorks.length} kayıt</span></div><div class="works-person-body-v228">${blocks||'<div class="works-empty-v228">Bu ay kayıt yok.</div>'}</div></section>`;
     }).join('');
   }
 
