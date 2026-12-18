@@ -34,7 +34,7 @@ function activeFirms(){ return state.firms.filter(f=>f.active).sort((a,b)=>new D
 function activeProfiles(){ return state.profiles.filter(p=>p.active); }
 function assignedPeople(fid){ return state.assignments.filter(a=>a.firm_id===fid).map(a=>({a,p:person(a.person_id)})).filter(x=>x.p); }
 function workReady(w){ return ['hazir','onaylandi'].includes(w.status); }
-function workStatusLabel(v){ return ({bekliyor:'Bekliyor',devam_ediyor:'Devam Ediyor',hazir:'Hazır',revizede:'Revizede',onaylandi:'Onaylandı'})[v]||v; }
+function workStatusLabel(v){ return ({bekliyor:'Bekliyor',devam_ediyor:'Devam Ediyor',hazir:'Hazır',revizede:'Revizede',onaylandi:'Tamamlandı'})[v]||v; }
 function shareLabel(v){ return ({paylasilmadi:'Paylaşılmadı',planlandi:'Planlandı',paylasildi:'Paylaşıldı'})[v]||v; }
 function typeLabel(v){ return v==='post'?'Post':'Video'; }
 function roleLabel(v){ return v==='admin'?'Yönetici':'Personel'; }
