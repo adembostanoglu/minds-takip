@@ -97,14 +97,14 @@
 (async()=>{for(const img of document.querySelectorAll('img[data-b64]')){try{const r=await fetch(img.dataset.b64,{cache:'no-store'});if(!r.ok)throw new Error(String(r.status));const b64=(await r.text()).trim();img.src=`data:${img.dataset.mime||'image/webp'};base64,${b64}`}catch(e){console.error('Brand asset load failed',e)}}})();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="appx1.js"></script>
+<script src="appx1.js?v=3300"></script>
 <script src="appx2.js"></script>
 <script src="appx3.js?v=2614"></script>
 <script src="appx4.js"></script>
 <script src="appx5.js?v=3290"></script>
 <script src="appx6.js"></script>
 <script src="appx8.js?v=3180"></script>
-<script src="appx21.js?v=3280"></script>
+<script src="appx21.js?v=3300"></script>
 <script src="appx84.js?v=2430"></script>
 <script src="appx85.js?v=2440"></script>
 <script src="appx86.js?v=2450"></script>
@@ -116,6 +116,6 @@
 <script src="appx94.js?v=2565"></script>
 <script src="appx95.js?v=3030"></script>
 <script src="appx96.js?v=2601"></script>\n<script src="appx100.js?v=3000"></script>\n<script src="appx101.js?v=3200"></script>
-<!-- deploy-refresh-2026-12-18-historical-package-entry-v3290 -->
+<!-- deploy-refresh-2026-12-18-work-continuity-v3300 -->
 </body>
 </html>
