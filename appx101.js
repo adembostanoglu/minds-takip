@@ -25,7 +25,7 @@
     return p&&p.full_name?p.full_name:'—';
   }
   function packageStatus(v){
-    return typeof workStatusLabel==='function'?workStatusLabel(v):({bekliyor:'Bekliyor',devam_ediyor:'Devam Ediyor',hazir:'Hazır',revizede:'Revizede',onaylandi:'Onaylandı'}[v]||v||'—');
+    return typeof workStatusLabel==='function'?workStatusLabel(v):({bekliyor:'Bekliyor',devam_ediyor:'Devam Ediyor',hazir:'Hazır',revizede:'Revizede',onaylandi:'Tamamlandı'}[v]||v||'—');
   }
   function extraStatus(v){
     return ({waiting:'Bekliyor',in_progress:'Devam Ediyor',review:'Tamamlandı',completed:'Tamamlandı'}[v]||v||'—');
@@ -83,35 +83,39 @@
     monthPackage().forEach(function(w){
       var f=packageFirm(w);
       var sourceMonth=packageSourceMonth(w);
-      var item={
+      out.push({
         kind:'package',id:w.id,person_id:w.assigned_to,work_date:w.work_date,created_at:w.created_at,
         client:(f&&f.name)||'—',title:w.title||'İş',quantity:qty(w.quantity),
         type:w.type==='video'?'Video':'Post',status:w.status,status_text:packageStatus(w.status),
         notes:w.notes||'',raw:w,ownFirm:packageOwnFirm(w),
         source_month:sourceMonth,carryover:String(sourceMonth)!==String(selectedMonth)
-      };
-      item.display_date=displayDate(item);
-      item.age_text=activeAgeText(item);
-      out.push(item);
+      });
     });
     monthExtra().forEach(function(x){
-      var item={
+      out.push({
         kind:'extra',id:x.id,person_id:x.person_id,work_date:x.work_date,created_at:x.created_at,
         client:extraClient(x),title:x.title||'Ekstra İş',quantity:qty(x.quantity),
         type:extraType(x.extra_work_type),status:x.task_status,status_text:extraStatus(x.task_status),
         notes:x.notes||'',raw:x,ownFirm:true
-      };
-      item.display_date=displayDate(item);
-      item.age_text=activeAgeText(item);
-      out.push(item);
+      });
     });
-    return out;
+
+    var expanded=[];
+    out.forEach(function(item){
+      timelineEntries(item).forEach(function(entry){expanded.push(entry);});
+    });
+    return expanded;
   }
+
   function isDone(item){
+    if(item&&item.timeline_state==='done')return true;
+    if(item&&item.timeline_state==='active')return false;
     if(item.kind==='package')return item.status==='hazir'||item.status==='onaylandi';
     return item.status==='completed'||item.status==='review';
   }
   function isActive(item){
+    if(item&&item.timeline_state==='active')return true;
+    if(item&&item.timeline_state==='done')return false;
     if(item.kind==='package')return ['bekliyor','devam_ediyor','revizede'].indexOf(item.status)>=0;
     return item.status==='waiting'||item.status==='in_progress';
   }
@@ -152,6 +156,77 @@
     var days=Math.floor((b-a)/86400000)+1;
     return days<=1?'Bugün başladı':days+' gündür';
   }
+  function addDaysISO(value,days){
+    var p=String(value||'').slice(0,10).split('-').map(Number);
+    if(p.length!==3||!p[0]||!p[1]||!p[2])return '';
+    var d=new Date(Date.UTC(p[0],p[1]-1,p[2]+days));
+    return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0');
+  }
+  function selectedMonthStart(){return String(selectedMonth||'').slice(0,7)+'-01';}
+  function selectedMonthEnd(){
+    var p=String(selectedMonth||'').slice(0,7).split('-').map(Number);
+    if(!p[0]||!p[1])return '';
+    var d=new Date(Date.UTC(p[0],p[1],0));
+    return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0');
+  }
+  function rawDoneDate(item){
+    if(item.kind==='package'){
+      if(item.status==='onaylandi')return dateInIstanbul(item.raw.approved_at||item.raw.ready_at||item.raw.updated_at);
+      if(item.status==='hazir')return dateInIstanbul(item.raw.ready_at||item.raw.updated_at);
+      return '';
+    }
+    if(item.status==='completed'||item.status==='review')return dateInIstanbul(item.raw.completed_at||item.raw.submitted_at);
+    return '';
+  }
+  function rawStartDate(item){
+    if(item.kind==='extra'){
+      var started=dateInIstanbul(item.raw.started_at);
+      if(started)return started;
+    }
+    if(item.kind==='package'&&item.carryover){
+      var entered=dateInIstanbul(item.created_at);
+      if(entered&&sameSelectedMonth(entered))return entered;
+    }
+    return String(item.work_date||'').slice(0,10);
+  }
+  function shouldSpan(item){
+    if(rawDoneDate(item))return true;
+    if(item.kind==='package')return item.status==='devam_ediyor'||item.status==='revizede';
+    return item.status==='in_progress';
+  }
+  function timelineEntries(item){
+    var start=rawStartDate(item);
+    if(!start)return [];
+    var done=rawDoneDate(item);
+    var monthStart=selectedMonthStart(),monthEnd=selectedMonthEnd(),today=todayIstanbul();
+    if(!shouldSpan(item)){
+      var single=Object.assign({},item);
+      single.display_date=start;
+      single.age_text=activeAgeText(single);
+      single.timeline_state=isDone(single)?'done':(isActive(single)?'active':'raw');
+      return [single];
+    }
+
+    var end=done||today||start;
+    if(end<start)end=start;
+    if(monthEnd&&end>monthEnd)end=monthEnd;
+    var cur=start<monthStart?monthStart:start;
+    var rows=[],guard=0;
+    while(cur&&cur<=end&&guard<62){
+      var terminal=!!done&&cur===done;
+      var clone=Object.assign({},item);
+      clone.display_date=cur;
+      clone.timeline_state=terminal?'done':'active';
+      clone.status_text=terminal?item.status_text:'Devam Ediyor';
+      clone.age_text=(!done&&cur===end)?activeAgeText(item):'';
+      clone.timeline_started_on=start;
+      clone.timeline_completed_on=done||'';
+      rows.push(clone);
+      cur=addDaysISO(cur,1);guard++;
+    }
+    return rows;
+  }
+
   function filtered(items){
     return items.filter(function(item){
       if(filterPerson!=='all'&&String(item.person_id)!==filterPerson)return false;
@@ -277,11 +352,14 @@
   }
 
   function renderToolbar(toolbar,items){
-    var packageCount=items.filter(function(x){return x.kind==='package'&&!x.carryover;}).reduce(function(n,x){return n+x.quantity;},0);
-    var carryoverCount=items.filter(function(x){return x.kind==='package'&&x.carryover;}).reduce(function(n,x){return n+x.quantity;},0);
-    var extraCount=items.filter(function(x){return x.kind==='extra';}).reduce(function(n,x){return n+x.quantity;},0);
-    var activeCount=items.filter(isActive).length;
-    var doneCount=items.filter(isDone).length;
+    var uniqueMap=new Map();
+    items.forEach(function(x){uniqueMap.set(x.kind+':'+x.id,x);});
+    var uniqueItems=Array.from(uniqueMap.values());
+    var packageCount=uniqueItems.filter(function(x){return x.kind==='package'&&!x.carryover;}).reduce(function(n,x){return n+x.quantity;},0);
+    var carryoverCount=uniqueItems.filter(function(x){return x.kind==='package'&&x.carryover;}).reduce(function(n,x){return n+x.quantity;},0);
+    var extraCount=uniqueItems.filter(function(x){return x.kind==='extra';}).reduce(function(n,x){return n+x.quantity;},0);
+    var activeCount=uniqueItems.filter(isActive).length;
+    var doneCount=uniqueItems.filter(isDone).length;
     var people=(state.profiles||[]).filter(function(p){return p.active&&p.role!=='admin';});
     var personSelect='';
     if(admin()){
@@ -322,7 +400,8 @@
         return '<div><div class="uw-date-v301">'+esc(fmtDate(d))+' · '+arr.filter(function(x){return x.display_date===d;}).length+' kayıt</div>'+
           arr.filter(function(x){return x.display_date===d;}).map(itemHtml).join('')+'</div>';
       }).join('');
-      return '<section class="uw-person-v301"><div class="uw-person-head-v301"><b>'+esc(p.full_name)+'</b><span>'+arr.length+' kayıt</span></div><div class="uw-person-body-v301">'+(blocks||'<div class="uw-empty-v301">Bu filtrede kayıt yok.</div>')+'</div></section>';
+      var uniqueCount=new Set(arr.map(function(x){return x.kind+':'+x.id;})).size;
+      return '<section class="uw-person-v301"><div class="uw-person-head-v301"><b>'+esc(p.full_name)+'</b><span>'+uniqueCount+' iş</span></div><div class="uw-person-body-v301">'+(blocks||'<div class="uw-empty-v301">Bu filtrede kayıt yok.</div>')+'</div></section>';
     }).join('')||'<div class="uw-empty-v301">Bu filtrede kayıt yok.</div>';
   }
 
