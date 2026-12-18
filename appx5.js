@@ -95,9 +95,9 @@ function renderReports(){
   el('reportPeople').innerHTML=activeProfiles().map(p=>`<div class="report-row"><span>${escapeHtml(p.full_name)}</span><span>${sumWorkQty(ws.filter(w=>w.assigned_to===p.id&&workReady(w)))} + ${ex.filter(x=>x.person_id===p.id).reduce((s,x)=>s+x.quantity,0)} ekstra</span></div>`).join('');
 }
 
-function openWorkModal(w=null){
+function openWorkModal(w=null,requestedMonth=null){
   const fm=w?state.months.find(m=>m.id===w.firm_month_id):null;
-  const sourceMonth=w?(fm?.month||selectedMonth):selectedMonth;
+  const sourceMonth=w?(fm?.month||selectedMonth):(requestedMonth||selectedMonth);
   const scopedFirms=activeFirms().slice();
   if(w&&fm){
     const oldFirm=firm(fm.firm_id);
@@ -108,7 +108,7 @@ function openWorkModal(w=null){
     try{return typeof prettyMonth==='function'?prettyMonth(key):key;}catch(_e){return key;}
   };
   const monthKeys=[...new Set((state.months||[])
-    .filter(m=>String(m.month)<=String(selectedMonth)&&scopedFirms.some(f=>f.id===m.firm_id))
+    .filter(m=>String(m.month)<=String(monthISO())&&scopedFirms.some(f=>f.id===m.firm_id))
     .map(m=>m.month))].sort().reverse();
   if(w&&!monthKeys.includes(sourceMonth))monthKeys.unshift(sourceMonth);
   if(!monthKeys.length)return toast('Bu firmalar için kullanılabilir aylık paket kaydı yok.',true);
@@ -149,7 +149,7 @@ function openWorkModal(w=null){
     <div class="field full"><label>Not</label><textarea name="notes">${escapeHtml(w?.notes||'')}</textarea></div>
     <div class="form-actions field full"><button type="button" class="ghost" onclick="closeModal()">Vazgeç</button><button class="primary">Kaydet</button></div>
   </div>`,async fd=>{
-    const packageMonth=w?sourceMonth:String(fd.get('package_month')||selectedMonth);
+    const packageMonth=w?sourceMonth:String(fd.get('package_month')||sourceMonth);
     const fid=w?fm.firm_id:String(fd.get('firm')||'');
     const month=(state.months||[]).find(m=>m.firm_id===fid&&m.month===packageMonth);
     if(!month)throw new Error('Seçilen firma için bu ay paket kaydı yok.');
@@ -171,7 +171,7 @@ function openWorkModal(w=null){
     const form=document.getElementById('modalForm'),monthSelect=form?.querySelector('[name="package_month"]'),firmSelect=form?.querySelector('[name="firm"]'),dateInput=form?.querySelector('[name="date"]');
     if(!form||!monthSelect||!firmSelect||!dateInput)return;
     const syncMonth=()=>{
-      const key=String(monthSelect.value||selectedMonth),firms=firmsForMonth(key),keep=firmSelect.value;
+      const key=String(monthSelect.value||sourceMonth),firms=firmsForMonth(key),keep=firmSelect.value;
       firmSelect.innerHTML=firms.map(f=>`<option value="${f.id}">${escapeHtml(f.name)}</option>`).join('');
       if(firms.some(f=>f.id===keep))firmSelect.value=keep;
       const first=String(key).slice(0,7)+'-01',last=lastDay(key);
@@ -184,3 +184,64 @@ function openWorkModal(w=null){
     syncMonth();
   },0);
 }
+
+
+(function installHistoricalPackageEntryV329(){
+  if(window.__mindsHistoricalPackageEntryV329)return;
+  window.__mindsHistoricalPackageEntryV329=true;
+
+  const prevMonthKey=()=>{
+    const d=new Date();
+    return `${d.getFullYear()}-${String(d.getMonth()).padStart(2,'0')}-01`;
+  };
+  const label=key=>{
+    try{return typeof prettyMonth==='function'?prettyMonth(key):key;}catch(_e){return key;}
+  };
+
+  function sync(){
+    const add=document.getElementById('addWorkBtn');
+    const actions=add?.parentElement;
+    if(!add||!actions)return;
+
+    const current=typeof monthISO==='function'?monthISO():selectedMonth;
+    const previous=prevMonthKey();
+    let past=document.getElementById('addPastWorkBtnV329');
+
+    if(String(selectedMonth)<String(current)){
+      add.textContent=`+ ${label(selectedMonth)} İş Ekle`;
+      if(past)past.style.display='none';
+    }else{
+      add.textContent='+ İş Ekle';
+      const hasPrevious=(state?.months||[]).some(m=>String(m.month)===String(previous));
+      if(!past){
+        past=document.createElement('button');
+        past.id='addPastWorkBtnV329';
+        past.type='button';
+        past.className='ghost';
+        actions.insertBefore(past,add);
+        past.addEventListener('click',()=>{
+          const key=prevMonthKey();
+          const has=(state?.months||[]).some(m=>String(m.month)===String(key));
+          if(!has)return typeof toast==='function'&&toast(`${label(key)} için paket kaydı bulunamadı.`,true);
+          openWorkModal(null,key);
+        });
+      }
+      past.textContent=`+ ${label(previous)}'a İş Ekle`;
+      past.style.display=hasPrevious?'':'none';
+    }
+  }
+
+  document.getElementById('monthPicker')?.addEventListener('change',()=>setTimeout(sync,180));
+  document.addEventListener('click',e=>{
+    if(e.target.closest('[data-view="works"]'))setTimeout(sync,100);
+  },true);
+
+  if(typeof renderAll==='function'&&!renderAll.__historicalPackageEntryV329){
+    const prev=renderAll;
+    const wrapped=function(){const out=prev.apply(this,arguments);setTimeout(sync,0);return out;};
+    wrapped.__historicalPackageEntryV329=true;
+    try{renderAll=wrapped;}catch(_e){}
+  }
+
+  [100,350,900].forEach(ms=>setTimeout(sync,ms));
+})();
