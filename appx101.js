@@ -199,28 +199,45 @@
     if(!start)return [];
     var done=rawDoneDate(item);
     var monthStart=selectedMonthStart(),monthEnd=selectedMonthEnd(),today=todayIstanbul();
+
+    // Tamamlanan/Hazır işler geçmiş günlere yayılmaz.
+    // Yalnızca tamamlandığı/hazır olduğu tarihte tek kayıt olarak görünür.
+    if(done){
+      if(done<monthStart||done>monthEnd)return [];
+      var completed=Object.assign({},item);
+      completed.display_date=done;
+      completed.timeline_state='done';
+      completed.status_text=item.status==='onaylandi'?'Tamamlandı':item.status_text;
+      completed.age_text='';
+      completed.timeline_started_on=start;
+      completed.timeline_completed_on=done;
+      return [completed];
+    }
+
+    // Henüz başlamamış veya "Devam Ediyor" olmayan kayıtlar kendi tarihinde tek görünür.
     if(!shouldSpan(item)){
+      if(start<monthStart||start>monthEnd)return [];
       var single=Object.assign({},item);
       single.display_date=start;
       single.age_text=activeAgeText(single);
-      single.timeline_state=isDone(single)?'done':(isActive(single)?'active':'raw');
+      single.timeline_state=isActive(single)?'active':'raw';
       return [single];
     }
 
-    var end=done||today||start;
-    if(end<start)end=start;
-    if(monthEnd&&end>monthEnd)end=monthEnd;
+    // Sadece aktif iş, başladığı günden bugüne kadar her gün taşınır.
+    var endDate=today||start;
+    if(endDate<start)endDate=start;
+    if(monthEnd&&endDate>monthEnd)endDate=monthEnd;
     var cur=start<monthStart?monthStart:start;
     var rows=[],guard=0;
-    while(cur&&cur<=end&&guard<62){
-      var terminal=!!done&&cur===done;
+    while(cur&&cur<=endDate&&guard<62){
       var clone=Object.assign({},item);
       clone.display_date=cur;
-      clone.timeline_state=terminal?'done':'active';
-      clone.status_text=terminal?item.status_text:'Devam Ediyor';
-      clone.age_text=(!done&&cur===end)?activeAgeText(item):'';
+      clone.timeline_state='active';
+      clone.status_text='Devam Ediyor';
+      clone.age_text=cur===endDate?activeAgeText(item):'';
       clone.timeline_started_on=start;
-      clone.timeline_completed_on=done||'';
+      clone.timeline_completed_on='';
       rows.push(clone);
       cur=addDaysISO(cur,1);guard++;
     }
